@@ -300,6 +300,72 @@ class AdminGrantControllerIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value("GRANT_NOT_FOUND"));
     }
 
+    // ---- remaining 400/404 paths (OP-015) --------------------------------------------------------
+
+    @Test
+    void unpublish_unknownId_returns404() throws Exception {
+        mockMvc.perform(post(BASE + "/" + UUID.randomUUID() + "/unpublish"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("GRANT_NOT_FOUND"));
+    }
+
+    @Test
+    void expire_unknownId_returns404() throws Exception {
+        mockMvc.perform(post(BASE + "/" + UUID.randomUUID() + "/expire"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("GRANT_NOT_FOUND"));
+    }
+
+    @Test
+    void actionsWithAMalformedId_return400() throws Exception {
+        mockMvc.perform(post(BASE + "/not-a-uuid/publish")).andExpect(status().isBadRequest());
+        mockMvc.perform(post(BASE + "/not-a-uuid/unpublish")).andExpect(status().isBadRequest());
+        mockMvc.perform(post(BASE + "/not-a-uuid/expire")).andExpect(status().isBadRequest());
+        mockMvc.perform(delete(BASE + "/not-a-uuid")).andExpect(status().isBadRequest());
+        mockMvc.perform(put(BASE + "/not-a-uuid").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(validBody()))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void create_withMalformedJson_returns400() throws Exception {
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content("{\"name\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+    }
+
+    @Test
+    void create_withAnUnknownEnumValue_returns400() throws Exception {
+        Map<String, Object> body = validBody();
+        body.put("type", "LOTTERY");
+
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+    }
+
+    @Test
+    void create_withoutABody_returns400() throws Exception {
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void update_withAnUnknownStageId_returns400_andLeavesTheGrantAsItWas() throws Exception {
+        String id = createGrant(validBody());
+        Map<String, Object> body = validBody();
+        body.put("name", "Should not be saved");
+        body.put("stageIds", List.of(UUID.randomUUID().toString()));
+
+        mockMvc.perform(put(BASE + "/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[?(@.field == 'stageIds')]").isNotEmpty());
+
+        mockMvc.perform(get(BASE + "/" + id))
+                .andExpect(jsonPath("$.name").value("Startup India Seed Fund"))
+                .andExpect(jsonPath("$.stages", hasSize(2)));
+    }
+
     // ---- helpers ---------------------------------------------------------------------------------
 
     /** A valid create/replace body referencing two real (seeded) stages and sectors. */
