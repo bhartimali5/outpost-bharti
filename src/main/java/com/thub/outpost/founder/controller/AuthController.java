@@ -1,15 +1,18 @@
 package com.thub.outpost.founder.controller;
 
 import com.thub.outpost.common.OpenApiConfig;
+import com.thub.outpost.founder.dto.ForgotPasswordRequest;
 import com.thub.outpost.founder.dto.FounderResponse;
 import com.thub.outpost.founder.dto.LoginRequest;
 import com.thub.outpost.founder.dto.RefreshRequest;
 import com.thub.outpost.founder.dto.ResendVerificationRequest;
+import com.thub.outpost.founder.dto.ResetPasswordRequest;
 import com.thub.outpost.founder.dto.SignupRequest;
 import com.thub.outpost.founder.dto.TokenResponse;
 import com.thub.outpost.founder.dto.VerifyEmailRequest;
 import com.thub.outpost.founder.service.AuthService;
 import com.thub.outpost.founder.service.EmailVerificationService;
+import com.thub.outpost.founder.service.PasswordResetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -22,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Public endpoints (no token needed): sign-up, email verification, login and refresh. */
+/** Public endpoints (no token needed): sign-up, email verification, login, refresh and password reset. */
 @RestController
 @RequestMapping("/api/v1/auth")
 @Tag(name = OpenApiConfig.AUTH)
@@ -31,10 +34,13 @@ public class AuthController {
 
     private final AuthService auth;
     private final EmailVerificationService emailVerification;
+    private final PasswordResetService passwordReset;
 
-    public AuthController(AuthService auth, EmailVerificationService emailVerification) {
+    public AuthController(AuthService auth, EmailVerificationService emailVerification,
+            PasswordResetService passwordReset) {
         this.auth = auth;
         this.emailVerification = emailVerification;
+        this.passwordReset = passwordReset;
     }
 
     @PostMapping("/signup")
@@ -85,5 +91,26 @@ public class AuthController {
     @ApiResponse(responseCode = "401", description = "INVALID_REFRESH_TOKEN: unknown, expired, used or revoked.")
     public TokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return auth.refresh(request);
+    }
+
+    @PostMapping("/forgot-password")
+    @Operation(summary = "Ask for a password reset link by email",
+            description = "Always 200, whether or not the email has an account. At most one email per minute per "
+                    + "account. Founders who signed up with Google or LinkedIn use this to add a password.")
+    @ApiResponse(responseCode = "200", description = "Accepted. An email is sent only if the account exists.")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        passwordReset.requestReset(request.email());
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/reset-password")
+    @Operation(summary = "Set a new password with the token from the reset email",
+            description = "Same password policy as sign-up. Ends every session: all refresh tokens are revoked.")
+    @ApiResponse(responseCode = "200", description = "Password changed. Log in with the new password.")
+    @ApiResponse(responseCode = "400", description = "TOKEN_INVALID (unknown, used or expired), or the new password "
+            + "does not meet the policy (errors[]).")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordReset.reset(request.token(), request.newPassword());
+        return ResponseEntity.ok().build();
     }
 }

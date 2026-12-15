@@ -53,6 +53,9 @@ outpost:
   email-verification:
     token-ttl: 24h               # how long a verification link works
     resend-interval: 1m          # at most one verification email per minute per address
+  password-reset:
+    token-ttl: 1h                # how long a reset link works
+    resend-interval: 1m          # at most one reset email per minute per account
 
 ---
 # LOCAL: docker compose Postgres. Every value can be overridden by an env var (see .env.example).
@@ -76,6 +79,8 @@ outpost:
   email-verification:
     # Where the verification email links to: the frontend page that calls POST /api/v1/auth/verify.
     link-base-url: "${OUTPOST_VERIFY_EMAIL_URL:http://localhost:3000/verify-email?token=}"
+  password-reset:
+    link-base-url: "${OUTPOST_RESET_PASSWORD_URL:http://localhost:3000/reset-password?token=}"
   security:
     jwt:
       # Development-only default so the app starts without setup. Not a secret: never use it outside your machine.
@@ -102,6 +107,8 @@ outpost:
   # No spring.mail.host in tests: SmtpEmailSender is not created, and FakeEmailSender captures the emails instead.
   email-verification:
     link-base-url: "http://localhost:3000/verify-email?token="
+  password-reset:
+    link-base-url: "http://localhost:3000/reset-password?token="
 
 ---
 # PROD: everything comes from env vars, no defaults, so a missing value fails at startup.
@@ -127,6 +134,8 @@ outpost:
     from: ${OUTPOST_EMAIL_FROM}
   email-verification:
     link-base-url: ${OUTPOST_VERIFY_EMAIL_URL}
+  password-reset:
+    link-base-url: ${OUTPOST_RESET_PASSWORD_URL}
   security:
     jwt:
       secret: ${OUTPOST_JWT_SECRET}

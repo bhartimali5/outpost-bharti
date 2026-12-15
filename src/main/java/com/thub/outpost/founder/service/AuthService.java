@@ -1,9 +1,7 @@
 package com.thub.outpost.founder.service;
 
-import com.thub.outpost.common.error.FieldIssue;
 import com.thub.outpost.common.error.ForbiddenException;
 import com.thub.outpost.common.error.UnauthorizedException;
-import com.thub.outpost.common.error.ValidationException;
 import com.thub.outpost.founder.dto.FounderResponse;
 import com.thub.outpost.founder.dto.LoginRequest;
 import com.thub.outpost.founder.dto.RefreshRequest;
@@ -14,20 +12,15 @@ import com.thub.outpost.founder.entity.IdentityProvider;
 import com.thub.outpost.founder.entity.Role;
 import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.founder.security.TokenService;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Email/password sign-up, login, and token refresh (OP-017). */
+/** Email/password sign-up, login, and token refresh (OP-017). Password reset is PasswordResetService. */
 @Service
 @Transactional
 public class AuthService {
-
-    /** BCrypt only uses the first 72 bytes of a password; Spring's encoder refuses longer ones. */
-    static final int MAX_PASSWORD_BYTES = 72;
 
     private final FounderRepository founders;
     private final FounderAccountService accounts;
@@ -60,10 +53,7 @@ public class AuthService {
      * @throws ConflictException (409) EMAIL_TAKEN, via FounderAccountService
      */
     public FounderResponse signup(SignupRequest request) {
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw new ValidationException("VALIDATION_FAILED", "Validation failed",
-                    List.of(new FieldIssue("password", "must be at most " + MAX_PASSWORD_BYTES + " bytes")));
-        }
+        PasswordPolicy.requireStorable(request.password(), "password");
         Founder founder = new Founder(request.email(), Role.FOUNDER); // defaults: unverified, not onboarded
         founder.setPasswordHash(passwordEncoder.encode(request.password()));
         founder.addIdentity(IdentityProvider.EMAIL, founder.getEmail()); // for EMAIL, the subject is the email
@@ -103,7 +93,7 @@ public class AuthService {
     }
 
     private boolean passwordMatches(Optional<Founder> founder, String password) {
-        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+        if (PasswordPolicy.isTooLong(password)) {
             return false; // no stored password can be this long
         }
         Optional<String> storedHash = founder.filter(Founder::hasPassword).map(Founder::getPasswordHash);
