@@ -3,6 +3,7 @@ package com.thub.outpost.founder.controller;
 import com.thub.outpost.common.OpenApiConfig;
 import com.thub.outpost.founder.dto.ForgotPasswordRequest;
 import com.thub.outpost.founder.dto.FounderResponse;
+import com.thub.outpost.founder.dto.LoginCodeRequest;
 import com.thub.outpost.founder.dto.LoginRequest;
 import com.thub.outpost.founder.dto.RefreshRequest;
 import com.thub.outpost.founder.dto.ResendVerificationRequest;
@@ -112,5 +113,16 @@ public class AuthController {
     public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         passwordReset.reset(request.token(), request.newPassword());
         return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/oauth/exchange")
+    @Operation(summary = "Finish Google sign-in: trade the one-time login code for a token pair",
+            description = "Google sign-in starts in the browser at GET /oauth2/authorization/google. After Google, "
+                    + "the browser lands on the frontend's callback page with ?code=... (or ?error=CODE). The "
+                    + "frontend posts that code here within 1 minute. Each code works once.")
+    @ApiResponse(responseCode = "200", description = "The same access and refresh tokens as an email login.")
+    @ApiResponse(responseCode = "401", description = "INVALID_LOGIN_CODE: unknown, used or expired.")
+    public TokenResponse exchangeLoginCode(@Valid @RequestBody LoginCodeRequest request) {
+        return auth.exchangeLoginCode(request.code());
     }
 }

@@ -55,13 +55,15 @@ class AuthServiceTest {
     RefreshTokenService refreshTokens;
     @Mock
     EmailVerificationService emailVerification;
+    @Mock
+    LoginCodeService loginCodes;
 
     BCryptPasswordEncoder encoder = spy(new BCryptPasswordEncoder(4));
     AuthService auth;
 
     @BeforeEach
     void setUp() {
-        auth = new AuthService(founders, accounts, encoder, tokens, refreshTokens, emailVerification);
+        auth = new AuthService(founders, accounts, encoder, tokens, refreshTokens, emailVerification, loginCodes);
         clearInvocations(encoder); // forget the dummy-hash encode() done by the constructor
     }
 

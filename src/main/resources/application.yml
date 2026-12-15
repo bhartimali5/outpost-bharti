@@ -24,6 +24,15 @@ spring:
           default_null_ordering: last
   flyway:
     enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            # client-id and client-secret are set per profile below. Spring knows Google's endpoints already.
+            # In Google Cloud Console, register the redirect URI <server>/login/oauth2/code/google
+            # (locally http://localhost:8080/login/oauth2/code/google).
+            scope: openid,email,profile
 
 management:
   endpoints:
@@ -56,6 +65,8 @@ outpost:
   password-reset:
     token-ttl: 1h                # how long a reset link works
     resend-interval: 1m          # at most one reset email per minute per account
+  oauth:
+    login-code-ttl: 1m           # the one-time code after Google sign-in must be exchanged within a minute
 
 ---
 # LOCAL: docker compose Postgres. Every value can be overridden by an env var (see .env.example).
@@ -71,6 +82,15 @@ spring:
     # Mailpit from docker-compose: catches every email; read them at http://localhost:8025
     host: ${SPRING_MAIL_HOST:localhost}
     port: ${SPRING_MAIL_PORT:1025}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            # The lead provides the real values; never commit them. Without them the app still starts, and
+            # "Sign in with Google" ends on a Google error page.
+            client-id: ${GOOGLE_CLIENT_ID:not-configured}
+            client-secret: ${GOOGLE_CLIENT_SECRET:not-configured}
 management:
   endpoint:
     health:
@@ -81,6 +101,8 @@ outpost:
     link-base-url: "${OUTPOST_VERIFY_EMAIL_URL:http://localhost:3000/verify-email?token=}"
   password-reset:
     link-base-url: "${OUTPOST_RESET_PASSWORD_URL:http://localhost:3000/reset-password?token=}"
+  oauth:
+    redirect-url: ${OUTPOST_OAUTH_REDIRECT_URL:http://localhost:3000/oauth/callback}
   security:
     jwt:
       # Development-only default so the app starts without setup. Not a secret: never use it outside your machine.
@@ -95,6 +117,13 @@ spring:
   config:
     activate:
       on-profile: test
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-google-client-id
+            client-secret: test-google-client-secret
 outpost:
   jobs:
     grant-expiry:
@@ -109,6 +138,8 @@ outpost:
     link-base-url: "http://localhost:3000/verify-email?token="
   password-reset:
     link-base-url: "http://localhost:3000/reset-password?token="
+  oauth:
+    redirect-url: http://localhost:3000/oauth/callback
 
 ---
 # PROD: everything comes from env vars, no defaults, so a missing value fails at startup.
@@ -125,6 +156,13 @@ spring:
     port: ${SPRING_MAIL_PORT:587}
     username: ${SPRING_MAIL_USERNAME:}
     password: ${SPRING_MAIL_PASSWORD:}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
 management:
   endpoint:
     health:
@@ -136,6 +174,8 @@ outpost:
     link-base-url: ${OUTPOST_VERIFY_EMAIL_URL}
   password-reset:
     link-base-url: ${OUTPOST_RESET_PASSWORD_URL}
+  oauth:
+    redirect-url: ${OUTPOST_OAUTH_REDIRECT_URL}
   security:
     jwt:
       secret: ${OUTPOST_JWT_SECRET}

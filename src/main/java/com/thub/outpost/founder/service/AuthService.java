@@ -17,7 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Email/password sign-up, login, and token refresh (OP-017). Password reset is PasswordResetService. */
+/** Sign-up, login (email/password and the OAuth code exchange) and token refresh. */
 @Service
 @Transactional
 public class AuthService {
@@ -28,6 +28,7 @@ public class AuthService {
     private final TokenService tokens;
     private final RefreshTokenService refreshTokens;
     private final EmailVerificationService emailVerification;
+    private final LoginCodeService loginCodes;
 
     /**
      * A real BCrypt hash of a throwaway value, made once at startup. Login compares against it when the email is
@@ -36,13 +37,15 @@ public class AuthService {
     private final String dummyHash;
 
     public AuthService(FounderRepository founders, FounderAccountService accounts, PasswordEncoder passwordEncoder,
-            TokenService tokens, RefreshTokenService refreshTokens, EmailVerificationService emailVerification) {
+            TokenService tokens, RefreshTokenService refreshTokens, EmailVerificationService emailVerification,
+            LoginCodeService loginCodes) {
         this.founders = founders;
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.refreshTokens = refreshTokens;
         this.emailVerification = emailVerification;
+        this.loginCodes = loginCodes;
         this.dummyHash = passwordEncoder.encode("timing-equalizer-not-a-real-password");
     }
 
@@ -90,6 +93,14 @@ public class AuthService {
     @Transactional(noRollbackFor = UnauthorizedException.class)
     public TokenResponse refresh(RefreshRequest request) {
         return issueTokens(refreshTokens.consume(request.refreshToken()));
+    }
+
+    /**
+     * The last step of Google/LinkedIn sign-in: the frontend trades the one-time code from the redirect for the
+     * same token pair an email login gets.
+     */
+    public TokenResponse exchangeLoginCode(String code) {
+        return issueTokens(loginCodes.consume(code));
     }
 
     private boolean passwordMatches(Optional<Founder> founder, String password) {

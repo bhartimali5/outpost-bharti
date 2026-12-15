@@ -2,6 +2,8 @@ package com.thub.outpost.common.security;
 
 import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.founder.security.JwtAuthFilter;
+import com.thub.outpost.founder.security.OAuthLoginFailureHandler;
+import com.thub.outpost.founder.security.OAuthLoginSuccessHandler;
 import com.thub.outpost.founder.security.TokenService;
 import java.time.Duration;
 import java.util.List;
@@ -35,6 +37,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *   <li><b>Rules</b>, checked top to bottom, first match wins: auth, health and API docs are public; everything
  *       else needs a valid token.</li>
  *   <li><b>Errors</b>: 401/403 from the chain are written as ProblemDetail by {@link JsonSecurityErrorHandler}.</li>
+ *   <li><b>Google sign-in</b> (OP-020): Spring's oauth2Login runs the browser redirect flow at
+ *       /oauth2/authorization/google and /login/oauth2/code/google; our handlers then send the browser to the
+ *       frontend with a one-time login code. The explicit entry point above still applies, so API calls without a
+ *       token get a 401, not a redirect to Google.</li>
  * </ul>
  */
 @Configuration
@@ -45,7 +51,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, TokenService tokens, FounderRepository founders,
-            JsonSecurityErrorHandler errors) throws Exception {
+            JsonSecurityErrorHandler errors, OAuthLoginSuccessHandler oauthSuccess,
+            OAuthLoginFailureHandler oauthFailure) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults()) // uses the CorsConfigurationSource bean below
@@ -57,6 +64,9 @@ public class SecurityConfig {
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(errors)
                         .accessDeniedHandler(errors))
+                .oauth2Login(oauth -> oauth
+                        .successHandler(oauthSuccess)
+                        .failureHandler(oauthFailure))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
