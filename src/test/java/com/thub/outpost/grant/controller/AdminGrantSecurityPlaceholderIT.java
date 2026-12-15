@@ -29,6 +29,7 @@ class AdminGrantSecurityPlaceholderIT extends AbstractIntegrationTest {
     @Test
     void otherEndpoints_stillRequireAuthentication() throws Exception {
         // Guards the guard: opening the admin path must not have opened everything.
-        mockMvc.perform(get("/api/v1/grants")).andExpect(status().isForbidden());
+        // 401 since OP-017: an anonymous caller is "not authenticated" (before OP-017 there was no login, so 403).
+        mockMvc.perform(get("/api/v1/grants")).andExpect(status().isUnauthorized());
     }
 }

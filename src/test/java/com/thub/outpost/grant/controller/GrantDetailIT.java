@@ -152,7 +152,7 @@ class GrantDetailIT extends AbstractIntegrationTest {
     void detail_requiresASignedInUser() throws Exception {
         UUID id = save(aGrant().published().build());
 
-        mockMvc.perform(get("/api/v1/grants/" + id)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/grants/" + id)).andExpect(status().isUnauthorized());
     }
 
     // ---- empty-state contract --------------------------------------------------------------------

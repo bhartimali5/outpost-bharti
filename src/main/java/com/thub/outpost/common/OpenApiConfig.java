@@ -22,6 +22,8 @@ public class OpenApiConfig {
     /** Tag names, shared so controllers use @Tag(name = OpenApiConfig.GRANTS) and can't mistype them. */
     public static final String GRANTS = "Grants";
     public static final String ADMIN_GRANTS = "Admin – Grants";
+    public static final String AUTH = "Auth";
+    public static final String ME = "Me";
 
     @Bean
     OpenAPI outpostOpenApi() {
@@ -45,6 +47,8 @@ public class OpenApiConfig {
                 // Add one entry per feature as its controllers are built.
                 .tags(List.of(
                         new Tag().name(GRANTS).description("Founder-facing grants and schemes directory"),
-                        new Tag().name(ADMIN_GRANTS).description("T-Hub staff: manage grants (ADMIN role)")));
+                        new Tag().name(ADMIN_GRANTS).description("T-Hub staff: manage grants (ADMIN role)"),
+                        new Tag().name(AUTH).description("Sign up, log in, refresh tokens (no token needed)"),
+                        new Tag().name(ME).description("The signed-in founder's own account")));
     }
 }
