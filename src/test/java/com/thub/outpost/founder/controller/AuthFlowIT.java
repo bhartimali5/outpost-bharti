@@ -18,6 +18,7 @@ import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.founder.security.JwtProperties;
 import com.thub.outpost.founder.security.TokenService;
 import com.thub.outpost.support.AbstractIntegrationTest;
+import com.thub.outpost.support.FakeEmailSender;
 import com.thub.outpost.support.TestAuth;
 import com.thub.outpost.support.TestDataCleaner;
 import java.nio.charset.StandardCharsets;
@@ -39,9 +40,10 @@ import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * OP-017 end to end through the real security filter chain and a real Postgres: sign-up, login, /me, the token
- * checks, and CORS. (Refresh-token rotation is in RefreshTokenIT.)
+ * checks, and CORS. (Refresh-token rotation is in RefreshTokenIT; email verification in EmailVerificationIT.)
  *
- * Email verification arrives in OP-018. Until then, tests mark an email verified directly in the database.
+ * The round trip verifies the email for real, with the token from the email. The other tests mark the email
+ * verified directly in the database, because verification is not what they are about.
  */
 class AuthFlowIT extends AbstractIntegrationTest {
 
@@ -63,10 +65,13 @@ class AuthFlowIT extends AbstractIntegrationTest {
     JwtProperties jwtProperties;
     @Autowired
     TestAuth auth;
+    @Autowired
+    FakeEmailSender mail;
 
     @BeforeEach
     void cleanTables() {
-        cleaner.clean("founder"); // CASCADE: founder_identity and refresh_token too
+        cleaner.clean("founder"); // CASCADE: founder_identity, refresh_token and verification_token too
+        mail.clear();
     }
 
     // ---- sign-up ---------------------------------------------------------------------------------
@@ -123,9 +128,12 @@ class AuthFlowIT extends AbstractIntegrationTest {
     // ---- login -----------------------------------------------------------------------------------
 
     @Test
-    void signup_login_me_roundTrip() throws Exception {
+    void signup_verify_login_me_roundTrip() throws Exception {
         signup("asha@example.com", PASSWORD).andExpect(status().isCreated());
-        markVerified("asha@example.com");
+        String token = mail.sentTo("asha@example.com").get(0).token();
+        mockMvc.perform(post("/api/v1/auth/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", token))))
+                .andExpect(status().isNoContent());
 
         JsonNode tokensJson = body(login("asha@example.com", PASSWORD)
                 .andExpect(status().isOk())
@@ -299,7 +307,7 @@ class AuthFlowIT extends AbstractIntegrationTest {
         return mockMvc.perform(get("/api/v1/me").header(HttpHeaders.AUTHORIZATION, authorization));
     }
 
-    /** Stands in for OP-018's email verification. */
+    /** Shortcut for tests that are not about verification (EmailVerificationIT covers the real flow). */
     private void markVerified(String email) {
         jdbc.update("UPDATE founder SET email_verified = true WHERE email = ?", email);
     }

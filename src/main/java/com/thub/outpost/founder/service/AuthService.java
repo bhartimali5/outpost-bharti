@@ -34,6 +34,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokens;
     private final RefreshTokenService refreshTokens;
+    private final EmailVerificationService emailVerification;
 
     /**
      * A real BCrypt hash of a throwaway value, made once at startup. Login compares against it when the email is
@@ -42,18 +43,19 @@ public class AuthService {
     private final String dummyHash;
 
     public AuthService(FounderRepository founders, FounderAccountService accounts, PasswordEncoder passwordEncoder,
-            TokenService tokens, RefreshTokenService refreshTokens) {
+            TokenService tokens, RefreshTokenService refreshTokens, EmailVerificationService emailVerification) {
         this.founders = founders;
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.refreshTokens = refreshTokens;
+        this.emailVerification = emailVerification;
         this.dummyHash = passwordEncoder.encode("timing-equalizer-not-a-real-password");
     }
 
     /**
-     * Creates an unverified FOUNDER with a BCrypt password hash and an EMAIL identity. No tokens: the email must be
-     * verified first (OP-018).
+     * Creates an unverified FOUNDER with a BCrypt password hash and an EMAIL identity, and sends the verification
+     * email (after commit, in the background). No access tokens: the email must be verified first.
      *
      * @throws ConflictException (409) EMAIL_TAKEN, via FounderAccountService
      */
@@ -65,7 +67,9 @@ public class AuthService {
         Founder founder = new Founder(request.email(), Role.FOUNDER); // defaults: unverified, not onboarded
         founder.setPasswordHash(passwordEncoder.encode(request.password()));
         founder.addIdentity(IdentityProvider.EMAIL, founder.getEmail()); // for EMAIL, the subject is the email
-        return FounderResponse.from(accounts.create(founder));
+        Founder created = accounts.create(founder);
+        emailVerification.startFor(created);
+        return FounderResponse.from(created);
     }
 
     /**

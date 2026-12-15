@@ -5,14 +5,9 @@ import com.thub.outpost.founder.entity.Founder;
 import com.thub.outpost.founder.entity.RefreshToken;
 import com.thub.outpost.founder.repository.RefreshTokenRepository;
 import com.thub.outpost.founder.security.JwtProperties;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
+import com.thub.outpost.founder.security.OpaqueTokens;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,8 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class RefreshTokenService {
 
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
-    private static final SecureRandom RANDOM = new SecureRandom();
-    private static final int TOKEN_BYTES = 32; // 256 random bits: impossible to guess
 
     private final RefreshTokenRepository tokens;
     private final JwtProperties properties;
@@ -47,10 +40,9 @@ public class RefreshTokenService {
 
     /** Creates a new refresh token for the founder; returns the raw token (the only time it exists in plain text). */
     public String issue(Founder founder) {
-        byte[] random = new byte[TOKEN_BYTES];
-        RANDOM.nextBytes(random);
-        String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
-        tokens.save(new RefreshToken(founder, hash(raw), clock.instant().plus(properties.refreshTokenTtl())));
+        String raw = OpaqueTokens.newToken();
+        tokens.save(new RefreshToken(founder, OpaqueTokens.sha256Hex(raw),
+                clock.instant().plus(properties.refreshTokenTtl())));
         return raw;
     }
 
@@ -65,7 +57,8 @@ public class RefreshTokenService {
     @Transactional(noRollbackFor = UnauthorizedException.class)
     public Founder consume(String rawToken) {
         Instant now = clock.instant();
-        RefreshToken token = tokens.findByTokenHash(hash(rawToken)).orElseThrow(RefreshTokenService::invalid);
+        RefreshToken token = tokens.findByTokenHash(OpaqueTokens.sha256Hex(rawToken))
+                .orElseThrow(RefreshTokenService::invalid);
         if (token.isRevoked()) {
             revokeAllAfterReuse(token, now);
             throw invalid();
@@ -84,16 +77,6 @@ public class RefreshTokenService {
     /** Ends every session of a founder (used by password reset and change, OP-019 and OP-024). */
     public int revokeAll(UUID founderId) {
         return tokens.revokeAllActiveFor(founderId, clock.instant());
-    }
-
-    /** Hex SHA-256. Deterministic, so the same raw token always finds the same row. */
-    static String hash(String rawToken) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is always available in Java", e);
-        }
     }
 
     private void revokeAllAfterReuse(RefreshToken token, Instant now) {

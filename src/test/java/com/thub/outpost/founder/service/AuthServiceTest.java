@@ -53,20 +53,22 @@ class AuthServiceTest {
     TokenService tokens;
     @Mock
     RefreshTokenService refreshTokens;
+    @Mock
+    EmailVerificationService emailVerification;
 
     BCryptPasswordEncoder encoder = spy(new BCryptPasswordEncoder(4));
     AuthService auth;
 
     @BeforeEach
     void setUp() {
-        auth = new AuthService(founders, accounts, encoder, tokens, refreshTokens);
+        auth = new AuthService(founders, accounts, encoder, tokens, refreshTokens, emailVerification);
         clearInvocations(encoder); // forget the dummy-hash encode() done by the constructor
     }
 
     // ---- sign-up ---------------------------------------------------------------------------------
 
     @Test
-    void signup_createsAnUnverifiedFounder_withABcryptHashAndAnEmailIdentity() {
+    void signup_createsAnUnverifiedFounder_withABcryptHashAndAnEmailIdentity_andStartsVerification() {
         when(accounts.create(any())).thenAnswer(call -> withId(call.getArgument(0)));
 
         auth.signup(new SignupRequest("Asha@Example.com", PASSWORD));
@@ -84,6 +86,7 @@ class AuthServiceTest {
             assertThat(identity.getProvider()).isEqualTo(IdentityProvider.EMAIL);
             assertThat(identity.getProviderSubject()).isEqualTo("asha@example.com");
         });
+        verify(emailVerification).startFor(founder);
     }
 
     @Test
@@ -94,6 +97,7 @@ class AuthServiceTest {
                 .isInstanceOfSatisfying(ValidationException.class,
                         e -> assertThat(e.getErrors()).extracting(FieldIssue::field).containsExactly("password"));
         verify(accounts, never()).create(any());
+        verify(emailVerification, never()).startFor(any());
     }
 
     // ---- login -----------------------------------------------------------------------------------

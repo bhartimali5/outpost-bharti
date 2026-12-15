@@ -4,9 +4,12 @@ import com.thub.outpost.common.OpenApiConfig;
 import com.thub.outpost.founder.dto.FounderResponse;
 import com.thub.outpost.founder.dto.LoginRequest;
 import com.thub.outpost.founder.dto.RefreshRequest;
+import com.thub.outpost.founder.dto.ResendVerificationRequest;
 import com.thub.outpost.founder.dto.SignupRequest;
 import com.thub.outpost.founder.dto.TokenResponse;
+import com.thub.outpost.founder.dto.VerifyEmailRequest;
 import com.thub.outpost.founder.service.AuthService;
+import com.thub.outpost.founder.service.EmailVerificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -19,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Public endpoints (no token needed): sign-up, login and refresh. */
+/** Public endpoints (no token needed): sign-up, email verification, login and refresh. */
 @RestController
 @RequestMapping("/api/v1/auth")
 @Tag(name = OpenApiConfig.AUTH)
@@ -27,20 +30,41 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService auth;
+    private final EmailVerificationService emailVerification;
 
-    public AuthController(AuthService auth) {
+    public AuthController(AuthService auth, EmailVerificationService emailVerification) {
         this.auth = auth;
+        this.emailVerification = emailVerification;
     }
 
     @PostMapping("/signup")
     @Operation(summary = "Create an account with email and password",
-            description = "Password: at least 10 characters. The new account is unverified; login works after "
-                    + "the email is verified (OP-018).")
+            description = "Password: at least 10 characters. The new account is unverified and a verification "
+                    + "email is sent; login works once the email is verified.")
     @ApiResponse(responseCode = "201", description = "Created. The body is the new founder (no tokens yet).")
     @ApiResponse(responseCode = "400", description = "Invalid email or password policy not met (errors[]).")
     @ApiResponse(responseCode = "409", description = "EMAIL_TAKEN: an account with this email already exists.")
     public ResponseEntity<FounderResponse> signup(@Valid @RequestBody SignupRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(auth.signup(request));
+    }
+
+    @PostMapping("/verify")
+    @Operation(summary = "Verify an email address with the token from the verification email")
+    @ApiResponse(responseCode = "204", description = "Verified. The founder can now log in.")
+    @ApiResponse(responseCode = "400", description = "TOKEN_INVALID: unknown, already used or expired.")
+    public ResponseEntity<Void> verify(@Valid @RequestBody VerifyEmailRequest request) {
+        emailVerification.verify(request.token());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/resend-verification")
+    @Operation(summary = "Send the verification email again",
+            description = "Always 200, whether or not the email has an account, so the endpoint cannot be used to "
+                    + "find out which emails are registered. At most one email per minute per address.")
+    @ApiResponse(responseCode = "200", description = "Accepted. An email is sent only if it makes sense.")
+    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+        emailVerification.resend(request.email());
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/login")

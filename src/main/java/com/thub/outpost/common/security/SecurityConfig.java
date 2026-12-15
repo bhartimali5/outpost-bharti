@@ -2,11 +2,9 @@ package com.thub.outpost.common.security;
 
 import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.founder.security.JwtAuthFilter;
-import com.thub.outpost.founder.security.JwtProperties;
 import com.thub.outpost.founder.security.TokenService;
 import java.time.Duration;
 import java.util.List;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -40,7 +38,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * </ul>
  */
 @Configuration
-@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class})
 public class SecurityConfig {
 
     /** BCrypt work factor: each +1 doubles the time to hash (and to brute-force). 10 is the story's minimum. */
