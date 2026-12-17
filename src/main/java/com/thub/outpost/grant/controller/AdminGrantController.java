@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -60,7 +61,9 @@ public class AdminGrantController {
                     + "sort may be deadline, name or createdAt (default: newest first).")
     public PageResponse<GrantResponse> list(
             @RequestParam(required = false) GrantStatus status,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            // @ParameterObject makes Swagger show page, size and sort as three separate fields. Without it, the docs
+            // declare ONE object parameter, and Swagger's form sends sort as the text ["name"], which is rejected.
+            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return service.list(status, pageable);
     }
 
