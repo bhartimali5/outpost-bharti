@@ -234,6 +234,7 @@ class AccountLinkingIT extends AbstractIntegrationTest {
         signup("asha@gmail.com");
         verify(mail.sentTo("asha@gmail.com").get(0).token());
         JsonNode tokens = body(exchange(googleSignIn("google-sub-1", "asha@gmail.com")).andExpect(status().isOk()));
+        onboard(tokens); // /me/identities, like everything except /me, is closed to a founder who has not onboarded
 
         mockMvc.perform(get("/api/v1/me/identities").header(HttpHeaders.AUTHORIZATION, bearer(tokens)))
                 .andExpect(status().isOk())
@@ -309,6 +310,15 @@ class AccountLinkingIT extends AbstractIntegrationTest {
     private ResultActions post(String url, Map<String, String> body) throws Exception {
         return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url)
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    private void onboard(JsonNode tokens) throws Exception {
+        Map<String, String> profile = Map.of("founderName", "Asha Rao", "startupName", "Acme Labs", "city", "Hyderabad",
+                "stageId", jdbc.queryForObject("SELECT id::text FROM stage LIMIT 1", String.class),
+                "sectorId", jdbc.queryForObject("SELECT id::text FROM sector LIMIT 1", String.class));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/me/onboarding")
+                .header(HttpHeaders.AUTHORIZATION, bearer(tokens)).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(profile))).andExpect(status().isOk());
     }
 
     private String onlyFounderId() {

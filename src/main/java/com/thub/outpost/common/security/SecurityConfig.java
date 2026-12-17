@@ -4,6 +4,7 @@ import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.founder.security.JwtAuthFilter;
 import com.thub.outpost.founder.security.OAuthLoginFailureHandler;
 import com.thub.outpost.founder.security.OAuthLoginSuccessHandler;
+import com.thub.outpost.founder.security.OnboardingGateFilter;
 import com.thub.outpost.founder.security.TokenService;
 import java.time.Duration;
 import java.util.List;
@@ -34,6 +35,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *       the API from a browser.</li>
  *   <li><b>JwtAuthFilter before UsernamePasswordAuthenticationFilter</b>: the token is checked early, so by the time
  *       authorization runs, the user is known.</li>
+ *   <li><b>OnboardingGateFilter right after it</b> (OP-023): a signed-in founder who has not finished onboarding gets
+ *       403 ONBOARDING_REQUIRED everywhere except the few URLs the onboarding screen needs.</li>
  *   <li><b>Rules</b>, checked top to bottom, first match wins: auth, health and API docs are public; everything
  *       else needs a valid token.</li>
  *   <li><b>Errors</b>: 401/403 from the chain are written as ProblemDetail by {@link JsonSecurityErrorHandler}.</li>
@@ -76,7 +79,9 @@ public class SecurityConfig {
                         // OP-027 must require role ADMIN here, and fix AdminGrantSecurityPlaceholderIT.
                         .requestMatchers("/api/v1/admin/**").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthFilter(tokens, founders), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthFilter(tokens, founders), UsernamePasswordAuthenticationFilter.class)
+                // Registered AFTER JwtAuthFilter has put the signed-in founder into the SecurityContext.
+                .addFilterAfter(new OnboardingGateFilter(errors), JwtAuthFilter.class);
         return http.build();
     }
 

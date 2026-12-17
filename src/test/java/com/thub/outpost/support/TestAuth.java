@@ -5,6 +5,8 @@ import static com.thub.outpost.support.FounderBuilder.aFounder;
 import com.thub.outpost.founder.entity.Founder;
 import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.founder.security.TokenService;
+import com.thub.outpost.lookup.repository.SectorRepository;
+import com.thub.outpost.lookup.repository.StageRepository;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,25 +21,38 @@ import org.springframework.stereotype.Component;
  *
  * A Spring bean (component scanning also finds test classes under com.thub.outpost), so integration tests autowire
  * it. Each call saves a new verified founder with a random email; test classes clean the founder table themselves.
- * OP-026 adds the variants (unverified, not onboarded, expired, tampered).
+ *
+ * The default founder is fully ONBOARDED, because almost every test wants to reach the real endpoints, and a
+ * founder who has not onboarded is blocked from them (OP-023). Use {@link #newNotOnboardedFounderBearer()} for tests
+ * about that gate. OP-026 adds the other variants (unverified, expired, tampered).
  */
 @Component
 public class TestAuth {
 
     private final FounderRepository founders;
     private final TokenService tokens;
+    private final StageRepository stages;
+    private final SectorRepository sectors;
 
-    public TestAuth(FounderRepository founders, TokenService tokens) {
+    public TestAuth(FounderRepository founders, TokenService tokens, StageRepository stages, SectorRepository sectors) {
         this.founders = founders;
         this.tokens = tokens;
+        this.stages = stages;
+        this.sectors = sectors;
     }
 
-    /** "Bearer ..." header value for a new, verified FOUNDER. */
+    /** "Bearer ..." header value for a new, verified, onboarded FOUNDER. */
     public String newFounderBearer() {
+        return bearerFor(founders.save(
+                aFounder().verified().onboarded(stages.findAll().get(0), sectors.findAll().get(0)).build()));
+    }
+
+    /** "Bearer ..." header value for a new, verified FOUNDER who has NOT completed onboarding. */
+    public String newNotOnboardedFounderBearer() {
         return bearerFor(founders.save(aFounder().verified().build()));
     }
 
-    /** "Bearer ..." header value for a new, verified ADMIN. */
+    /** "Bearer ..." header value for a new, verified ADMIN (an admin is never blocked by the onboarding gate). */
     public String newAdminBearer() {
         return bearerFor(founders.save(aFounder().admin().verified().build()));
     }

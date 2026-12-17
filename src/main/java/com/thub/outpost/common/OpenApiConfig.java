@@ -32,7 +32,10 @@ public class OpenApiConfig {
                         .title("Outpost API")
                         .version("v1")
                         .description("Backend for Outpost, T-Hub's curated directory for startup founders: "
-                                + "grants, corporate challenges and mentors."))
+                                + "grants, corporate challenges and mentors. "
+                                + "A new founder must complete onboarding (POST /api/v1/me/onboarding) first: until "
+                                + "then every endpoint except /api/v1/auth/** and GET /api/v1/me answers "
+                                + "403 ONBOARDING_REQUIRED."))
                 // Declares HOW to authenticate: an "Authorization: Bearer <JWT>" header.
                 // This is what makes the "Authorize" button appear in Swagger UI (tokens arrive in OP-017).
                 .components(new Components().addSecuritySchemes(BEARER_SCHEME,

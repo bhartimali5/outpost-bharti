@@ -52,7 +52,8 @@ public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, Acces
         write(request, response, HttpStatus.FORBIDDEN, "ACCESS_DENIED", "You do not have permission to do this");
     }
 
-    private void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String code,
+    /** Writes any ProblemDetail error from inside a security filter (also used by OnboardingGateFilter). */
+    public void write(HttpServletRequest request, HttpServletResponse response, HttpStatus status, String code,
             String detail) throws IOException {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(status.getReasonPhrase());
