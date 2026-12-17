@@ -81,6 +81,8 @@ class OnboardingGateFilterTest {
     @CsvSource({
             "GET,/api/v1/me",
             "POST,/api/v1/me/onboarding",
+            "GET,/api/v1/lookups/stages",
+            "GET,/api/v1/lookups/sectors",
             "POST,/api/v1/auth/login",
             "POST,/api/v1/auth/refresh",
             "POST,/api/v1/auth/verify",
@@ -109,6 +111,8 @@ class OnboardingGateFilterTest {
             "PUT,/api/v1/me/password",
             "DELETE,/api/v1/me/identities/GOOGLE",
             "GET,/api/v1/me/onboarding",
+            "POST,/api/v1/lookups/stages",
+            "DELETE,/api/v1/lookups/stages",
             "POST,/api/v1/me",
             "GET,/api/v1/admin/grants",
             "GET,/api/v1/anything-else",

@@ -24,6 +24,7 @@ public class OpenApiConfig {
     public static final String ADMIN_GRANTS = "Admin – Grants";
     public static final String AUTH = "Auth";
     public static final String ME = "Me";
+    public static final String LOOKUPS = "Lookups";
 
     @Bean
     OpenAPI outpostOpenApi() {
@@ -52,6 +53,7 @@ public class OpenApiConfig {
                         new Tag().name(GRANTS).description("Founder-facing grants and schemes directory"),
                         new Tag().name(ADMIN_GRANTS).description("T-Hub staff: manage grants (ADMIN role)"),
                         new Tag().name(AUTH).description("Sign up, log in, refresh tokens (no token needed)"),
-                        new Tag().name(ME).description("The signed-in founder's own account")));
+                        new Tag().name(ME).description("The signed-in founder's own account"),
+                        new Tag().name(LOOKUPS).description("Dropdown values: startup stages and sectors (public)")));
     }
 }

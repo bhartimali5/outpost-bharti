@@ -9,6 +9,7 @@ import com.thub.outpost.founder.security.TokenService;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -72,6 +73,9 @@ public class SecurityConfig {
                         .failureHandler(oauthFailure))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        // The dropdown lists the onboarding form and the grant filters need. Read-only and not
+                        // personal, so public. GET only: any other method on these URLs still needs a token.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/lookups/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // TODO(OP-027): REMOVE this line. Admin endpoints are open ONLY because admin login does not

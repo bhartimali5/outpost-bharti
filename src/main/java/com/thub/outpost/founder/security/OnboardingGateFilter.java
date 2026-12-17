@@ -47,6 +47,8 @@ public class OnboardingGateFilter extends OncePerRequestFilter {
             // so a later PATCH /me (profile edit, OP-024) is NOT available before onboarding.
             new Exemption("GET", "/api/v1/me"),
             new Exemption("POST", "/api/v1/me/onboarding"),
+            // The stage and sector dropdowns of the onboarding form. GET only.
+            new Exemption("GET", "/api/v1/lookups/**"),
             // Signing up, logging in, refreshing tokens, verification, password reset, the OAuth code exchange.
             new Exemption(null, "/api/v1/auth/**"),
             // Public URLs: a valid token on a health check or the API docs must not break them.
