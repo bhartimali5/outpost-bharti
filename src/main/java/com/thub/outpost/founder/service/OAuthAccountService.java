@@ -1,21 +1,37 @@
 package com.thub.outpost.founder.service;
 
+import com.thub.outpost.common.error.ConflictException;
 import com.thub.outpost.common.error.ForbiddenException;
 import com.thub.outpost.founder.entity.Founder;
 import com.thub.outpost.founder.entity.IdentityProvider;
 import com.thub.outpost.founder.entity.Role;
 import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.founder.security.OAuthProfile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Finds or creates the founder for a Google/LinkedIn account (OP-020). The provider is a parameter, so LinkedIn
- * (OP-021) follows exactly the same rules.
+ * Finds, links or creates the founder for a Google/LinkedIn account (OP-020, OP-022). The provider is a parameter,
+ * so every provider follows exactly the same rules.
+ *
+ * The spec's hard rule is ONE ACCOUNT PER FOUNDER, however they sign in. So a provider sign-in resolves like this:
+ * <pre>
+ *   provider email not verified by the provider        -> 403 PROVIDER_EMAIL_NOT_VERIFIED
+ *   this provider account (sub) is already linked      -> that founder signs in
+ *   a founder with this email exists
+ *        and its email is verified                     -> link this provider account to it; it signs in
+ *        and its email is NOT verified                 -> 403 EMAIL_UNVERIFIED_LINK
+ *        but it already has a login with this provider -> 409 PROVIDER_ALREADY_LINKED
+ *   nobody has this email                              -> create a new, verified founder
+ * </pre>
  */
 @Service
 @Transactional
 public class OAuthAccountService {
+
+    private static final Logger log = LoggerFactory.getLogger(OAuthAccountService.class);
 
     private final FounderRepository founders;
     private final FounderAccountService accounts;
@@ -26,16 +42,9 @@ public class OAuthAccountService {
     }
 
     /**
-     * <ol>
-     *   <li>The provider must vouch for the email (email_verified), otherwise 403: we create accounts with
-     *       email_verified = true on the provider's word, so its word must actually be given.</li>
-     *   <li>Known provider account (provider + sub already linked): that founder signs in.</li>
-     *   <li>Unknown: a new founder, verified, not onboarded, named after the account, with the identity linked.</li>
-     * </ol>
-     * Matching is by "sub", never by email: an email can change hands, the provider's sub never does.
-     *
-     * Until OP-022 (account linking): if an email/password account already uses this email, creation fails with
-     * 409 EMAIL_TAKEN instead of creating a second account.
+     * Matching is by "sub" first, never by email alone: an email address can change hands, the provider's sub never
+     * does. The email is only used to find the SAME PERSON's existing account, and only when both sides vouch for it
+     * (the provider said email_verified, and the existing account's email was verified too).
      */
     public Founder findOrCreate(IdentityProvider provider, OAuthProfile profile) {
         if (profile.email() == null || profile.email().isBlank() || !profile.emailVerified()) {
@@ -43,7 +52,32 @@ public class OAuthAccountService {
                     "Your " + provider + " account has no verified email address");
         }
         return founders.findByIdentity(provider, profile.subject())
+                .or(() -> founders.findByEmail(Founder.normalizeEmail(profile.email()))
+                        .map(existing -> link(existing, provider, profile)))
                 .orElseGet(() -> create(provider, profile));
+    }
+
+    /**
+     * Why the existing email must be verified (the "pre-hijacking" attack): an attacker signs up by email with the
+     * VICTIM's address and a password they know. They cannot verify it, so the account stays unverified. If the
+     * victim later signs in with Google and we linked it blindly, the attacker's account would now contain the
+     * victim's data, and the attacker still knows its password. Refusing to link to an unverified account stops that.
+     */
+    private Founder link(Founder existing, IdentityProvider provider, OAuthProfile profile) {
+        if (!existing.isEmailVerified()) {
+            log.warn("Refused to link {} to founder {}: its email is not verified", provider, existing.getId());
+            throw new ForbiddenException("EMAIL_UNVERIFIED_LINK",
+                    "An account with this email exists but its email is not verified. Verify it first, "
+                            + "then sign in with " + provider + " again");
+        }
+        // A second Google account with the same email address is not the same login: refuse instead of attaching it.
+        if (existing.getIdentities().stream().anyMatch(identity -> identity.getProvider() == provider)) {
+            throw new ConflictException("PROVIDER_ALREADY_LINKED",
+                    "This account already signs in with a different " + provider + " account");
+        }
+        accounts.linkIdentity(existing, provider, profile.subject());
+        log.info("Linked {} sign-in to existing founder {}", provider, existing.getId());
+        return existing;
     }
 
     private Founder create(IdentityProvider provider, OAuthProfile profile) {

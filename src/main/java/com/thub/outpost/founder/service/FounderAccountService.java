@@ -2,6 +2,7 @@ package com.thub.outpost.founder.service;
 
 import com.thub.outpost.common.error.ConflictException;
 import com.thub.outpost.founder.entity.Founder;
+import com.thub.outpost.founder.entity.IdentityProvider;
 import com.thub.outpost.founder.repository.FounderRepository;
 import java.util.Locale;
 import java.util.Map;
@@ -31,7 +32,9 @@ public class FounderAccountService {
             "founder_email_unique",
             new Conflict("EMAIL_TAKEN", "An account with this email already exists"),
             "founder_identity_provider_subject_unique",
-            new Conflict("IDENTITY_ALREADY_LINKED", "This sign-in account is already linked to another founder"));
+            new Conflict("IDENTITY_ALREADY_LINKED", "This sign-in account is already linked to another founder"),
+            "founder_identity_founder_provider_unique",
+            new Conflict("PROVIDER_ALREADY_LINKED", "This account already has a sign-in method for that provider"));
 
     private final FounderRepository founders;
 
@@ -51,12 +54,36 @@ public class FounderAccountService {
             // would escape untranslated.
             return founders.saveAndFlush(founder);
         } catch (DataIntegrityViolationException e) {
-            Conflict conflict = violatedConstraint(e).map(CONFLICTS::get).orElse(null);
-            if (conflict == null) {
-                throw e; // not something the client can fix: let it surface as a 500
-            }
-            throw new ConflictException(conflict.code(), conflict.message());
+            throw translate(e);
         }
+    }
+
+    /**
+     * Links another sign-in method (Google, LinkedIn, ...) to a founder who already exists (OP-022).
+     *
+     * The founder must have been loaded in the CURRENT transaction (a managed entity): the new identity is saved by
+     * the flush, through the cascade from Founder. flush() runs the INSERT here, inside the try, for the same
+     * reason create() uses saveAndFlush.
+     *
+     * @throws ConflictException (409) IDENTITY_ALREADY_LINKED if that provider account belongs to another founder,
+     *                           PROVIDER_ALREADY_LINKED if this founder already has that provider
+     */
+    public void linkIdentity(Founder founder, IdentityProvider provider, String providerSubject) {
+        try {
+            founder.addIdentity(provider, providerSubject);
+            founders.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw translate(e);
+        }
+    }
+
+    /** A violation of a unique constraint listed above is the caller's conflict; anything else is our bug. */
+    private static RuntimeException translate(DataIntegrityViolationException e) {
+        Conflict conflict = violatedConstraint(e).map(CONFLICTS::get).orElse(null);
+        if (conflict == null) {
+            return e; // not something the client can fix: let it surface as a 500
+        }
+        return new ConflictException(conflict.code(), conflict.message());
     }
 
     /**

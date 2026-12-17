@@ -209,6 +209,18 @@ class FounderPersistenceIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void database_rejectsASecondIdentityOfTheSameProviderForOneFounder() {
+        UUID founderId = founders.save(aFounder().withIdentity(IdentityProvider.GOOGLE, "sub-1").build()).getId();
+        entityManager.flush();
+
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO founder_identity (founder_id, provider, provider_subject) VALUES (?, 'GOOGLE', 'sub-2')",
+                founderId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("founder_identity_founder_provider_unique");
+    }
+
+    @Test
     void aStageUsedByAFounder_cannotBeDeleted() {
         founders.save(aFounder().onboarded(stage, sector).build());
         entityManager.flush();

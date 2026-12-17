@@ -1,5 +1,6 @@
 package com.thub.outpost.founder.service;
 
+import com.thub.outpost.common.error.ConflictException;
 import com.thub.outpost.common.error.ForbiddenException;
 import com.thub.outpost.common.error.UnauthorizedException;
 import com.thub.outpost.founder.dto.FounderResponse;
@@ -57,12 +58,29 @@ public class AuthService {
      */
     public FounderResponse signup(SignupRequest request) {
         PasswordPolicy.requireStorable(request.password(), "password");
+        // Looked up first only to give a helpful message. The unique constraint (inside accounts.create) is still
+        // what stops two simultaneous sign-ups: this lookup cannot, it has a gap between the check and the insert.
+        founders.findByEmail(Founder.normalizeEmail(request.email())).ifPresent(existing -> {
+            throw emailTaken(existing);
+        });
         Founder founder = new Founder(request.email(), Role.FOUNDER); // defaults: unverified, not onboarded
         founder.setPasswordHash(passwordEncoder.encode(request.password()));
         founder.addIdentity(IdentityProvider.EMAIL, founder.getEmail()); // for EMAIL, the subject is the email
         Founder created = accounts.create(founder);
         emailVerification.startFor(created);
         return FounderResponse.from(created);
+    }
+
+    /**
+     * 409 EMAIL_TAKEN, with a hint when the account has no password (it was created through Google or LinkedIn): that
+     * founder cannot log in with email yet, and "reset password" is how they add a password (OP-019).
+     */
+    private static ConflictException emailTaken(Founder existing) {
+        if (existing.hasPassword()) {
+            return new ConflictException("EMAIL_TAKEN", "An account with this email already exists");
+        }
+        return new ConflictException("EMAIL_TAKEN", "An account with this email already exists and signs in with "
+                + "Google or LinkedIn. Use \"reset password\" to add a password to it");
     }
 
     /**

@@ -1,6 +1,5 @@
 package com.thub.outpost.founder.controller;
 
-import static com.thub.outpost.support.FounderBuilder.aFounder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.thub.outpost.founder.entity.IdentityProvider;
 import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.founder.security.OAuthLoginSuccessHandler;
 import com.thub.outpost.founder.security.OpaqueTokens;
@@ -146,16 +144,7 @@ class GoogleLoginIT extends AbstractIntegrationTest {
         assertThat(founders.count()).isZero();
     }
 
-    @Test
-    void aGoogleEmailAlreadyUsedByAnEmailAccount_isRefused_untilAccountLinkingInOp022() throws Exception {
-        founders.save(aFounder().withEmail("asha@gmail.com").verified()
-                .withIdentity(IdentityProvider.EMAIL, "asha@gmail.com").build());
-
-        String location = callSuccessHandler(FakeOAuthLogins.google("google-sub-1", "asha@gmail.com", true, "Asha"));
-
-        assertThat(location).isEqualTo("http://localhost:3000/oauth/callback?error=EMAIL_TAKEN");
-        assertThat(founders.count()).isEqualTo(1);
-    }
+    // A Google email that already belongs to an email account is linked, not refused: see AccountLinkingIT (OP-022).
 
     // ---- the one-time login code -----------------------------------------------------------------
 

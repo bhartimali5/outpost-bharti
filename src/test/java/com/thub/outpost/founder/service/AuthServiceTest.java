@@ -11,6 +11,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thub.outpost.common.error.ConflictException;
 import com.thub.outpost.common.error.FieldIssue;
 import com.thub.outpost.common.error.ForbiddenException;
 import com.thub.outpost.common.error.UnauthorizedException;
@@ -100,6 +101,32 @@ class AuthServiceTest {
                         e -> assertThat(e.getErrors()).extracting(FieldIssue::field).containsExactly("password"));
         verify(accounts, never()).create(any());
         verify(emailVerification, never()).startFor(any());
+    }
+
+    @Test
+    void signup_withAnEmailThatBelongsToAnAccountWithAPassword_isAPlain409() {
+        when(founders.findByEmail("asha@example.com")).thenReturn(Optional.of(savedFounder(true)));
+
+        assertThatThrownBy(() -> auth.signup(new SignupRequest("Asha@Example.com", PASSWORD)))
+                .isInstanceOfSatisfying(ConflictException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo("EMAIL_TAKEN");
+                    assertThat(e.getMessage()).isEqualTo("An account with this email already exists");
+                });
+        verify(accounts, never()).create(any());
+        verify(emailVerification, never()).startFor(any());
+    }
+
+    @Test
+    void signup_withAnEmailThatBelongsToAnAccountWithoutAPassword_hintsAtResetPassword() {
+        Founder googleOnly = withId(new Founder("asha@example.com", Role.FOUNDER)); // no password hash
+        when(founders.findByEmail("asha@example.com")).thenReturn(Optional.of(googleOnly));
+
+        assertThatThrownBy(() -> auth.signup(new SignupRequest("asha@example.com", PASSWORD)))
+                .isInstanceOfSatisfying(ConflictException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo("EMAIL_TAKEN");
+                    assertThat(e.getMessage()).contains("Google or LinkedIn").contains("reset password");
+                });
+        verify(accounts, never()).create(any());
     }
 
     // ---- login -----------------------------------------------------------------------------------

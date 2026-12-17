@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thub.outpost.common.error.ConflictException;
 import com.thub.outpost.common.error.ForbiddenException;
 import com.thub.outpost.founder.entity.Founder;
 import com.thub.outpost.founder.entity.IdentityProvider;
@@ -102,6 +103,79 @@ class OAuthAccountServiceTest {
                 .isInstanceOf(ForbiddenException.class);
     }
 
+    // ---- OP-022: account linking -----------------------------------------------------------------
+
+    @Test
+    void anExistingVerifiedFounderWithTheSameEmail_getsTheGoogleIdentityLinked_notADuplicate() {
+        Founder existing = verifiedFounder("asha@gmail.com");
+        when(founders.findByIdentity(IdentityProvider.GOOGLE, "google-sub-1")).thenReturn(Optional.empty());
+        when(founders.findByEmail("asha@gmail.com")).thenReturn(Optional.of(existing));
+
+        Founder signedIn = service.findOrCreate(IdentityProvider.GOOGLE, ASHA);
+
+        assertThat(signedIn).isSameAs(existing);
+        verify(accounts).linkIdentity(existing, IdentityProvider.GOOGLE, "google-sub-1");
+        verify(accounts, never()).create(any());
+    }
+
+    @Test
+    void theEmailIsLookedUpInItsNormalizedForm() {
+        when(founders.findByIdentity(any(), any())).thenReturn(Optional.empty());
+        when(founders.findByEmail("asha@gmail.com")).thenReturn(Optional.of(verifiedFounder("asha@gmail.com")));
+
+        service.findOrCreate(IdentityProvider.GOOGLE, new OAuthProfile("sub-1", "  ASHA@Gmail.COM ", true, "Asha"));
+
+        verify(founders).findByEmail("asha@gmail.com");
+    }
+
+    @Test
+    void anUnverifiedExistingAccount_isNeverLinked_403EmailUnverifiedLink() {
+        Founder unverified = new Founder("asha@gmail.com", Role.FOUNDER); // signed up by email, never verified
+        when(founders.findByIdentity(any(), any())).thenReturn(Optional.empty());
+        when(founders.findByEmail("asha@gmail.com")).thenReturn(Optional.of(unverified));
+
+        assertThatThrownBy(() -> service.findOrCreate(IdentityProvider.GOOGLE, ASHA))
+                .isInstanceOfSatisfying(ForbiddenException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("EMAIL_UNVERIFIED_LINK"));
+        verify(accounts, never()).linkIdentity(any(), any(), any());
+        verify(accounts, never()).create(any());
+    }
+
+    @Test
+    void aFounderWhoAlreadyHasAGoogleLogin_doesNotGetASecondOne_409ProviderAlreadyLinked() {
+        Founder existing = verifiedFounder("asha@gmail.com");
+        existing.addIdentity(IdentityProvider.GOOGLE, "google-sub-OLD");
+        when(founders.findByIdentity(IdentityProvider.GOOGLE, "google-sub-1")).thenReturn(Optional.empty());
+        when(founders.findByEmail("asha@gmail.com")).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> service.findOrCreate(IdentityProvider.GOOGLE, ASHA))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("PROVIDER_ALREADY_LINKED"));
+        verify(accounts, never()).linkIdentity(any(), any(), any());
+    }
+
+    @Test
+    void aFounderWithAnEmailLoginButNoGoogle_canLinkGoogle() {
+        Founder existing = verifiedFounder("asha@gmail.com");
+        existing.addIdentity(IdentityProvider.EMAIL, "asha@gmail.com");
+        when(founders.findByIdentity(any(), any())).thenReturn(Optional.empty());
+        when(founders.findByEmail("asha@gmail.com")).thenReturn(Optional.of(existing));
+
+        service.findOrCreate(IdentityProvider.GOOGLE, ASHA);
+
+        verify(accounts).linkIdentity(existing, IdentityProvider.GOOGLE, "google-sub-1");
+    }
+
+    @Test
+    void whenTheSubIsKnown_theEmailIsNotEvenLookedUp() {
+        Founder existing = verifiedFounder("old@gmail.com");
+        when(founders.findByIdentity(IdentityProvider.GOOGLE, "google-sub-1")).thenReturn(Optional.of(existing));
+
+        service.findOrCreate(IdentityProvider.GOOGLE, ASHA);
+
+        verify(founders, never()).findByEmail(any());
+    }
+
     @ParameterizedTest
     @EnumSource(value = IdentityProvider.class, names = {"GOOGLE", "LINKEDIN"})
     void theProviderIsAParameter_sameRulesForEveryProvider(IdentityProvider provider) {
@@ -112,5 +186,11 @@ class OAuthAccountServiceTest {
 
         assertThat(created.getIdentities()).singleElement()
                 .satisfies(identity -> assertThat(identity.getProvider()).isEqualTo(provider));
+    }
+
+    private static Founder verifiedFounder(String email) {
+        Founder founder = new Founder(email, Role.FOUNDER);
+        founder.markEmailVerified();
+        return founder;
     }
 }

@@ -3,10 +3,14 @@ package com.thub.outpost.founder.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thub.outpost.common.error.ConflictException;
 import com.thub.outpost.founder.entity.Founder;
+import com.thub.outpost.founder.entity.IdentityProvider;
 import com.thub.outpost.founder.entity.Role;
 import com.thub.outpost.founder.repository.FounderRepository;
 import java.sql.SQLException;
@@ -78,6 +82,50 @@ class FounderAccountServiceTest {
         when(founders.saveAndFlush(any())).thenThrow(unnamed);
 
         assertThatThrownBy(() -> service.create(new Founder("asha@example.com", Role.FOUNDER))).isSameAs(unnamed);
+    }
+
+    // ---- linkIdentity (OP-022) -------------------------------------------------------------------
+
+    @Test
+    void linkIdentity_addsTheIdentityToTheFounder_andFlushesInsideTheTry() {
+        Founder founder = new Founder("asha@example.com", Role.FOUNDER);
+
+        service.linkIdentity(founder, IdentityProvider.GOOGLE, "google-sub-1");
+
+        assertThat(founder.getIdentities()).singleElement().satisfies(identity -> {
+            assertThat(identity.getProvider()).isEqualTo(IdentityProvider.GOOGLE);
+            assertThat(identity.getProviderSubject()).isEqualTo("google-sub-1");
+        });
+        verify(founders).flush();
+    }
+
+    @Test
+    void linkIdentity_aProviderAccountOfAnotherFounder_is409IdentityAlreadyLinked() {
+        doThrow(violationOf("founder_identity_provider_subject_unique")).when(founders).flush();
+
+        assertThatThrownBy(() -> service.linkIdentity(new Founder("a@example.com", Role.FOUNDER),
+                IdentityProvider.GOOGLE, "sub"))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("IDENTITY_ALREADY_LINKED"));
+    }
+
+    @Test
+    void linkIdentity_aSecondIdentityOfTheSameProvider_is409ProviderAlreadyLinked() {
+        doThrow(violationOf("founder_identity_founder_provider_unique")).when(founders).flush();
+
+        assertThatThrownBy(() -> service.linkIdentity(new Founder("a@example.com", Role.FOUNDER),
+                IdentityProvider.GOOGLE, "sub"))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("PROVIDER_ALREADY_LINKED"));
+    }
+
+    @Test
+    void linkIdentity_anyOtherIntegrityError_isRethrownUnchanged() {
+        DataIntegrityViolationException other = violationOf("something_else");
+        doThrow(other).when(founders).flush();
+
+        assertThatThrownBy(() -> service.linkIdentity(new Founder("a@example.com", Role.FOUNDER),
+                IdentityProvider.GOOGLE, "sub")).isSameAs(other);
     }
 
     /** What Spring throws for a real violation: its own exception, caused by Hibernate's, which names the constraint. */
