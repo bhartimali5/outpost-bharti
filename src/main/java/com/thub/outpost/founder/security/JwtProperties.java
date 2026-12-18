@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * outpost.security.jwt.* from application.yml, bound to a typed object.
- * "15m" and "30d" in the YAML become Durations automatically.
+ * "30m" and "30d" in the YAML become Durations automatically.
  *
  * @param secret          HS256 signing key; at least 32 bytes (checked at startup by TokenService)
  * @param issuer          the "iss" claim put in, and required from, every access token

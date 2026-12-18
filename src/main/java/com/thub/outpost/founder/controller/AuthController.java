@@ -77,7 +77,7 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Log in with email and password")
-    @ApiResponse(responseCode = "200", description = "An access token (15 min) and a refresh token (30 days).")
+    @ApiResponse(responseCode = "200", description = "An access token (30 min) and a refresh token (30 days).")
     @ApiResponse(responseCode = "401", description = "INVALID_CREDENTIALS. The same answer for a wrong password "
             + "and an unknown email, on purpose.")
     @ApiResponse(responseCode = "403", description = "EMAIL_NOT_VERIFIED: correct password, email not verified yet.")

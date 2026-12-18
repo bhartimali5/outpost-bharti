@@ -139,7 +139,7 @@ class AuthFlowIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
-                .andExpect(jsonPath("$.expiresIn").value(900)));
+                .andExpect(jsonPath("$.expiresIn").value(1800)));
 
         mockMvc.perform(get("/api/v1/me").header(HttpHeaders.AUTHORIZATION, bearer(tokensJson.get("accessToken"))))
                 .andExpect(status().isOk())

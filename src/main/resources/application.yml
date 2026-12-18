@@ -55,7 +55,7 @@ outpost:
       # The HS256 signing secret comes from each profile below (never a real secret in git). At least 32 bytes:
       # HS256 needs a 256-bit key, and a shorter one makes forging tokens by brute force feasible.
       issuer: outpost
-      access-token-ttl: 15m
+      access-token-ttl: 30m
       refresh-token-ttl: 30d
   email:
     from: "Outpost <no-reply@outpost.local>"

@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
  * Uses Spring Security's JwtEncoder/JwtDecoder (Nimbus underneath), already on the classpath via the OAuth2 client
  * starter, so no extra JWT library is needed.
  *
- * Claims: iss = outpost, sub = founder id, role, email, iat, exp (15 minutes after iat).
+ * Claims: iss = outpost, sub = founder id, role, email, iat, exp (outpost.security.jwt.access-token-ttl after iat, 30 minutes).
  * verify() checks the signature, the algorithm (HS256 only), the issuer and the expiry, using the injected Clock.
  */
 @Component
@@ -61,7 +61,7 @@ public class TokenService {
         this.encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
 
         NimbusJwtDecoder nimbusDecoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
-        // Zero clock skew: issuer and verifier are the same service with the same clock, so "15 minutes" is exact.
+        // Zero clock skew: issuer and verifier are the same service with the same clock, so the token lifetime is exact.
         JwtTimestampValidator expiry = new JwtTimestampValidator(Duration.ZERO);
         expiry.setClock(clock);
         JwtClaimValidator<Object> issuer = new JwtClaimValidator<>(JwtClaimNames.ISS,

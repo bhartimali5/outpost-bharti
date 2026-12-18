@@ -101,7 +101,7 @@ class GoogleLoginIT extends AbstractIntegrationTest {
         String code = signInWithGoogle("google-sub-1", "Asha@Gmail.com", true, "Asha Rao");
 
         JsonNode tokens = body(exchange(code).andExpect(status().isOk())
-                .andExpect(jsonPath("$.expiresIn").value(900))
+                .andExpect(jsonPath("$.expiresIn").value(1800))
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty()));
 
         me(tokens).andExpect(status().isOk())

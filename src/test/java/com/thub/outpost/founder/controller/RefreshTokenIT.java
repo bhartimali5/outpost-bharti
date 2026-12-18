@@ -57,7 +57,7 @@ class RefreshTokenIT extends AbstractIntegrationTest {
 
         JsonNode second = body(refresh(first.get("refreshToken").asText())
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.expiresIn").value(900)));
+                .andExpect(jsonPath("$.expiresIn").value(1800)));
 
         assertThat(second.get("refreshToken").asText()).isNotEqualTo(first.get("refreshToken").asText());
         mockMvc.perform(get("/api/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + second.get("accessToken").asText()))
