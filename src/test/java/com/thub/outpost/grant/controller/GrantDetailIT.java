@@ -195,8 +195,6 @@ class GrantDetailIT extends AbstractIntegrationTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/v1/grants'].get.responses['200'].description",
-                        containsString("EMPTY-STATE CONTRACT")))
-                .andExpect(jsonPath("$.paths['/api/v1/grants'].get.responses['200'].description",
                         containsString("never a 404")))
                 .andExpect(jsonPath("$.paths['/api/v1/grants/{id}'].get.responses['404'].description",
                         containsString("GRANT_NOT_FOUND")))

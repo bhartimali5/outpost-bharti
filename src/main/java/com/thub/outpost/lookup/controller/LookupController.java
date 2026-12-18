@@ -29,19 +29,15 @@ public class LookupController {
     }
 
     @GetMapping("/stages")
-    @Operation(summary = "Startup stages for the dropdown",
-            description = "Active stages in the order T-Hub set. Use an id as stageId in onboarding and in the "
-                    + "grant filters.")
-    @ApiResponse(responseCode = "200", description = "Active stages, in dropdown order.")
+    @Operation(summary = "Active startup stages, in dropdown order")
+    @ApiResponse(responseCode = "200", description = "Stages")
     public List<LookupItem> stages() {
         return lookups.stages();
     }
 
     @GetMapping("/sectors")
-    @Operation(summary = "Sectors for the dropdown",
-            description = "Active sectors in the order T-Hub set. Use an id as sectorId in onboarding and in the "
-                    + "grant filters.")
-    @ApiResponse(responseCode = "200", description = "Active sectors, in dropdown order.")
+    @Operation(summary = "Active sectors, in dropdown order")
+    @ApiResponse(responseCode = "200", description = "Sectors")
     public List<LookupItem> sectors() {
         return lookups.sectors();
     }

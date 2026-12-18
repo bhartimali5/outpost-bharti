@@ -39,36 +39,28 @@ public class MeController {
      * from the verified token, never from the request, so a founder can only ever read their own account.
      */
     @GetMapping
-    @Operation(summary = "The signed-in founder", description = "Includes onboarded, so the frontend knows whether "
-            + "to show onboarding first.")
-    @ApiResponse(responseCode = "200", description = "The founder.")
-    @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: no valid access token.")
+    @Operation(summary = "The signed-in founder")
+    @ApiResponse(responseCode = "200", description = "The founder")
+    @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED")
     public FounderResponse me(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedFounder me) {
         return profiles.get(me.id());
     }
 
     @PostMapping("/onboarding")
-    @Operation(summary = "Complete the profile (once, after first sign-in)",
-            description = "Everything except website is required. Until this succeeds, every other endpoint "
-                    + "answers 403 ONBOARDING_REQUIRED (admins are never blocked). Stage and sector must be ids "
-                    + "from the dropdown lists. Calling it again is a 409: use the profile edit instead.")
-    @ApiResponse(responseCode = "200", description = "The updated founder, with onboarded: true.")
-    @ApiResponse(responseCode = "400", description = "A required field is missing or invalid, or the stage or "
-            + "sector does not exist (errors[] names each field).")
-    @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: no valid access token.")
-    @ApiResponse(responseCode = "409", description = "ALREADY_ONBOARDED.")
+    @Operation(summary = "Complete the profile (required before other endpoints)")
+    @ApiResponse(responseCode = "200", description = "Onboarded")
+    @ApiResponse(responseCode = "400", description = "Missing or invalid field")
+    @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED")
+    @ApiResponse(responseCode = "409", description = "ALREADY_ONBOARDED")
     public FounderResponse onboard(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedFounder me,
             @Valid @RequestBody OnboardingRequest request) {
         return onboarding.onboard(me.id(), request);
     }
 
     @GetMapping("/identities")
-    @Operation(summary = "How the signed-in founder can sign in",
-            description = "One entry per linked sign-in method (EMAIL, GOOGLE, LINKEDIN), oldest first. Signing in "
-                    + "with Google using the email of an existing verified account adds GOOGLE here instead of "
-                    + "creating a second account.")
-    @ApiResponse(responseCode = "200", description = "The linked sign-in methods.")
-    @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: no valid access token.")
+    @Operation(summary = "The signed-in founder's linked sign-in methods")
+    @ApiResponse(responseCode = "200", description = "Linked sign-in methods")
+    @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED")
     public List<IdentityResponse> identities(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedFounder me) {
         return profiles.identities(me.id());
     }

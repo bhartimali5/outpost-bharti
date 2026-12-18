@@ -32,11 +32,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Outpost API")
                         .version("v1")
-                        .description("Backend for Outpost, T-Hub's curated directory for startup founders: "
-                                + "grants, corporate challenges and mentors. "
-                                + "A new founder must complete onboarding (POST /api/v1/me/onboarding) first: until "
-                                + "then every endpoint except /api/v1/auth/** and GET /api/v1/me answers "
-                                + "403 ONBOARDING_REQUIRED."))
+                        .description("Outpost API: grants for startup founders. Onboard first via POST /api/v1/me/onboarding."))
                 // Declares HOW to authenticate: an "Authorization: Bearer <JWT>" header.
                 // This is what makes the "Authorize" button appear in Swagger UI (tokens arrive in OP-017).
                 .components(new Components().addSecuritySchemes(BEARER_SCHEME,
@@ -50,10 +46,10 @@ public class OpenApiConfig {
                 // A controller joins a group with @Tag(name = "Grants") on the class.
                 // Add one entry per feature as its controllers are built.
                 .tags(List.of(
-                        new Tag().name(GRANTS).description("Founder-facing grants and schemes directory"),
-                        new Tag().name(ADMIN_GRANTS).description("T-Hub staff: manage grants (ADMIN role)"),
-                        new Tag().name(AUTH).description("Sign up, log in, refresh tokens (no token needed)"),
-                        new Tag().name(ME).description("The signed-in founder's own account"),
-                        new Tag().name(LOOKUPS).description("Dropdown values: startup stages and sectors (public)")));
+                        new Tag().name(GRANTS).description("Grants for founders"),
+                        new Tag().name(ADMIN_GRANTS).description("Manage grants (admin)"),
+                        new Tag().name(AUTH).description("Sign up and log in"),
+                        new Tag().name(ME).description("Your account"),
+                        new Tag().name(LOOKUPS).description("Stages and sectors")));
     }
 }

@@ -46,30 +46,26 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    @Operation(summary = "Create an account with email and password",
-            description = "Password: at least 10 characters. The new account is unverified and a verification "
-                    + "email is sent; login works once the email is verified.")
-    @ApiResponse(responseCode = "201", description = "Created. The body is the new founder (no tokens yet).")
-    @ApiResponse(responseCode = "400", description = "Invalid email or password policy not met (errors[]).")
-    @ApiResponse(responseCode = "409", description = "EMAIL_TAKEN: an account with this email already exists.")
+    @Operation(summary = "Sign up with email and password (sends a verification email)")
+    @ApiResponse(responseCode = "201", description = "Account created, unverified")
+    @ApiResponse(responseCode = "400", description = "Invalid email or password")
+    @ApiResponse(responseCode = "409", description = "EMAIL_TAKEN")
     public ResponseEntity<FounderResponse> signup(@Valid @RequestBody SignupRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(auth.signup(request));
     }
 
     @PostMapping("/verify")
-    @Operation(summary = "Verify an email address with the token from the verification email")
-    @ApiResponse(responseCode = "204", description = "Verified. The founder can now log in.")
-    @ApiResponse(responseCode = "400", description = "TOKEN_INVALID: unknown, already used or expired.")
+    @Operation(summary = "Verify an email with the token from the email")
+    @ApiResponse(responseCode = "204", description = "Verified")
+    @ApiResponse(responseCode = "400", description = "TOKEN_INVALID")
     public ResponseEntity<Void> verify(@Valid @RequestBody VerifyEmailRequest request) {
         emailVerification.verify(request.token());
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/resend-verification")
-    @Operation(summary = "Send the verification email again",
-            description = "Always 200, whether or not the email has an account, so the endpoint cannot be used to "
-                    + "find out which emails are registered. At most one email per minute per address.")
-    @ApiResponse(responseCode = "200", description = "Accepted. An email is sent only if it makes sense.")
+    @Operation(summary = "Resend the verification email (max one per minute)")
+    @ApiResponse(responseCode = "200", description = "Always 200")
     public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
         emailVerification.resend(request.email());
         return ResponseEntity.ok().build();
@@ -77,40 +73,33 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Log in with email and password")
-    @ApiResponse(responseCode = "200", description = "An access token (30 min) and a refresh token (30 days).")
-    @ApiResponse(responseCode = "401", description = "INVALID_CREDENTIALS. The same answer for a wrong password "
-            + "and an unknown email, on purpose.")
-    @ApiResponse(responseCode = "403", description = "EMAIL_NOT_VERIFIED: correct password, email not verified yet.")
+    @ApiResponse(responseCode = "200", description = "Access token (30 min) and refresh token (30 days)")
+    @ApiResponse(responseCode = "401", description = "INVALID_CREDENTIALS")
+    @ApiResponse(responseCode = "403", description = "EMAIL_NOT_VERIFIED")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return auth.login(request);
     }
 
     @PostMapping("/refresh")
-    @Operation(summary = "Trade a refresh token for a new token pair",
-            description = "Each refresh token works once. Reusing an old one revokes all of this account's "
-                    + "refresh tokens.")
-    @ApiResponse(responseCode = "200", description = "A new access token and a new refresh token.")
-    @ApiResponse(responseCode = "401", description = "INVALID_REFRESH_TOKEN: unknown, expired, used or revoked.")
+    @Operation(summary = "Trade a refresh token for a new token pair (each works once)")
+    @ApiResponse(responseCode = "200", description = "New token pair")
+    @ApiResponse(responseCode = "401", description = "INVALID_REFRESH_TOKEN")
     public TokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return auth.refresh(request);
     }
 
     @PostMapping("/forgot-password")
-    @Operation(summary = "Ask for a password reset link by email",
-            description = "Always 200, whether or not the email has an account. At most one email per minute per "
-                    + "account. Founders who signed up with Google or LinkedIn use this to add a password.")
-    @ApiResponse(responseCode = "200", description = "Accepted. An email is sent only if the account exists.")
+    @Operation(summary = "Email a password reset link (max one per minute)")
+    @ApiResponse(responseCode = "200", description = "Always 200")
     public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
         passwordReset.requestReset(request.email());
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/reset-password")
-    @Operation(summary = "Set a new password with the token from the reset email",
-            description = "Same password policy as sign-up. Ends every session: all refresh tokens are revoked.")
-    @ApiResponse(responseCode = "200", description = "Password changed. Log in with the new password.")
-    @ApiResponse(responseCode = "400", description = "TOKEN_INVALID (unknown, used or expired), or the new password "
-            + "does not meet the policy (errors[]).")
+    @Operation(summary = "Set a new password with the token from the email (logs out everywhere)")
+    @ApiResponse(responseCode = "200", description = "Password changed")
+    @ApiResponse(responseCode = "400", description = "TOKEN_INVALID or invalid password")
     public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         passwordReset.reset(request.token(), request.newPassword());
         return ResponseEntity.ok().build();
@@ -120,12 +109,9 @@ public class AuthController {
     // Hidden from Swagger: Google sign-in is not usable from Swagger (it needs a browser redirect through Google).
     // The endpoint still works; only the docs leave it out.
     @Hidden
-    @Operation(summary = "Finish Google sign-in: trade the one-time login code for a token pair",
-            description = "Google sign-in starts in the browser at GET /oauth2/authorization/google. After Google, "
-                    + "the browser lands on the frontend's callback page with ?code=... (or ?error=CODE). The "
-                    + "frontend posts that code here within 1 minute. Each code works once.")
-    @ApiResponse(responseCode = "200", description = "The same access and refresh tokens as an email login.")
-    @ApiResponse(responseCode = "401", description = "INVALID_LOGIN_CODE: unknown, used or expired.")
+    @Operation(summary = "Trade the one-time Google login code for a token pair")
+    @ApiResponse(responseCode = "200", description = "Token pair")
+    @ApiResponse(responseCode = "401", description = "INVALID_LOGIN_CODE")
     public TokenResponse exchangeLoginCode(@Valid @RequestBody LoginCodeRequest request) {
         return auth.exchangeLoginCode(request.code());
     }
