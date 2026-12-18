@@ -56,4 +56,12 @@ class OpenApiDocsTest extends AbstractIntegrationTest {
                     .andExpect(jsonPath(params + "[?(@.name == 'pageable')]").isEmpty());
         }
     }
+
+    @Test
+    void googleSignInExchange_isHiddenFromTheDocs() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/oauth/exchange']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/login']").exists());
+    }
 }

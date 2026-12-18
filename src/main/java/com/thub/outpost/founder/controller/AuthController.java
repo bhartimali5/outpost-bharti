@@ -14,6 +14,7 @@ import com.thub.outpost.founder.dto.VerifyEmailRequest;
 import com.thub.outpost.founder.service.AuthService;
 import com.thub.outpost.founder.service.EmailVerificationService;
 import com.thub.outpost.founder.service.PasswordResetService;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -116,6 +117,9 @@ public class AuthController {
     }
 
     @PostMapping("/oauth/exchange")
+    // Hidden from Swagger: Google sign-in is not usable from Swagger (it needs a browser redirect through Google).
+    // The endpoint still works; only the docs leave it out.
+    @Hidden
     @Operation(summary = "Finish Google sign-in: trade the one-time login code for a token pair",
             description = "Google sign-in starts in the browser at GET /oauth2/authorization/google. After Google, "
                     + "the browser lands on the frontend's callback page with ?code=... (or ?error=CODE). The "
