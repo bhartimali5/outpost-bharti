@@ -25,6 +25,7 @@ public class OpenApiConfig {
     public static final String AUTH = "Auth";
     public static final String ME = "Me";
     public static final String LOOKUPS = "Lookups";
+    public static final String ADMIN_LOOKUPS = "Admin – Lookups";
 
     @Bean
     OpenAPI outpostOpenApi() {
@@ -50,6 +51,7 @@ public class OpenApiConfig {
                         new Tag().name(ADMIN_GRANTS).description("Manage grants (admin)"),
                         new Tag().name(AUTH).description("Sign up and log in"),
                         new Tag().name(ME).description("Your account"),
-                        new Tag().name(LOOKUPS).description("Stages and sectors")));
+                        new Tag().name(LOOKUPS).description("Stages and sectors"),
+                        new Tag().name(ADMIN_LOOKUPS).description("Manage stages and sectors (admin)")));
     }
 }
