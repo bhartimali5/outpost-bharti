@@ -28,6 +28,7 @@ public class OpenApiConfig {
     public static final String ADMIN_LOOKUPS = "Admin – Lookups";
     public static final String ADMIN_PARTNERS = "Admin – Partners";
     public static final String ADMIN_OFFERS = "Admin – Offers";
+    public static final String ADMIN_CHALLENGES = "Admin – Challenges";
 
     @Bean
     OpenAPI outpostOpenApi() {
@@ -56,6 +57,7 @@ public class OpenApiConfig {
                         new Tag().name(LOOKUPS).description("Stages and sectors"),
                         new Tag().name(ADMIN_LOOKUPS).description("Manage stages and sectors (admin)"),
                         new Tag().name(ADMIN_PARTNERS).description("Manage partners (admin)"),
-                        new Tag().name(ADMIN_OFFERS).description("Manage offers (admin)")));
+                        new Tag().name(ADMIN_OFFERS).description("Manage offers (admin)"),
+                        new Tag().name(ADMIN_CHALLENGES).description("Manage corporate challenges (admin)")));
     }
 }
