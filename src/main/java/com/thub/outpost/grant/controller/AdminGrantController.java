@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -45,7 +46,7 @@ public class AdminGrantController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a grant", description = "Creates a draft (published = false).")
+    @Operation(summary = "Create a grant (as a draft)")
     public ResponseEntity<GrantResponse> create(@Valid @RequestBody GrantRequest request) {
         GrantResponse created = service.create(request);
         // 201 Created, plus a Location header pointing at the new resource, as REST convention expects.
@@ -55,12 +56,12 @@ public class AdminGrantController {
     }
 
     @GetMapping
-    @Operation(summary = "List all grants, including drafts and expired",
-            description = "Optional status filter: published, draft or expired. Paged: size at most 50; "
-                    + "sort may be deadline, name or createdAt (default: newest first).")
+    @Operation(summary = "List all grants, optionally by status (published, draft, expired)")
     public PageResponse<GrantResponse> list(
             @RequestParam(required = false) GrantStatus status,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            // @ParameterObject makes Swagger show page, size and sort as three separate fields. Without it, the docs
+            // declare ONE object parameter, and Swagger's form sends sort as the text ["name"], which is rejected.
+            @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return service.list(status, pageable);
     }
 
@@ -71,8 +72,7 @@ public class AdminGrantController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Replace a grant",
-            description = "Full replace of the content fields. Does not change published/expired.")
+    @Operation(summary = "Replace a grant's content (full replace)")
     public GrantResponse update(@PathVariable UUID id, @Valid @RequestBody GrantRequest request) {
         return service.update(id, request);
     }

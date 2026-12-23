@@ -22,6 +22,10 @@ public class OpenApiConfig {
     /** Tag names, shared so controllers use @Tag(name = OpenApiConfig.GRANTS) and can't mistype them. */
     public static final String GRANTS = "Grants";
     public static final String ADMIN_GRANTS = "Admin – Grants";
+    public static final String AUTH = "Auth";
+    public static final String ME = "Me";
+    public static final String LOOKUPS = "Lookups";
+    public static final String ADMIN_LOOKUPS = "Admin – Lookups";
 
     @Bean
     OpenAPI outpostOpenApi() {
@@ -29,8 +33,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Outpost API")
                         .version("v1")
-                        .description("Backend for Outpost, T-Hub's curated directory for startup founders: "
-                                + "grants, corporate challenges and mentors."))
+                        .description("Outpost API: grants for startup founders. Onboard first via POST /api/v1/me/onboarding."))
                 // Declares HOW to authenticate: an "Authorization: Bearer <JWT>" header.
                 // This is what makes the "Authorize" button appear in Swagger UI (tokens arrive in OP-017).
                 .components(new Components().addSecuritySchemes(BEARER_SCHEME,
@@ -44,7 +47,11 @@ public class OpenApiConfig {
                 // A controller joins a group with @Tag(name = "Grants") on the class.
                 // Add one entry per feature as its controllers are built.
                 .tags(List.of(
-                        new Tag().name(GRANTS).description("Founder-facing grants and schemes directory"),
-                        new Tag().name(ADMIN_GRANTS).description("T-Hub staff: manage grants (ADMIN role)")));
+                        new Tag().name(GRANTS).description("Grants for founders"),
+                        new Tag().name(ADMIN_GRANTS).description("Manage grants (admin)"),
+                        new Tag().name(AUTH).description("Sign up and log in"),
+                        new Tag().name(ME).description("Your account"),
+                        new Tag().name(LOOKUPS).description("Stages and sectors"),
+                        new Tag().name(ADMIN_LOOKUPS).description("Manage stages and sectors (admin)")));
     }
 }

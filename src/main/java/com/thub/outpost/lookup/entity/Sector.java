@@ -51,6 +51,13 @@ public class Sector {
         return active;
     }
 
+    /** Admin edit (OP-025): rename, reorder, deactivate. The id never changes, so founders and grants keep pointing here. */
+    public void update(String name, int sortOrder, boolean active) {
+        this.name = name;
+        this.sortOrder = sortOrder;
+        this.active = active;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {

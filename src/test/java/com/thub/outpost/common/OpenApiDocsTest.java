@@ -38,4 +38,30 @@ class OpenApiDocsTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.tags[0].name").value("Grants"))
                 .andExpect(jsonPath("$.tags[1].name").value("Admin – Grants"));
     }
+
+    /**
+     * Swagger UI builds its form from these parameters. If a list endpoint's Pageable is not marked @ParameterObject,
+     * the docs declare ONE object parameter called "pageable" and Swagger sends sort as the text ["name"], which the
+     * sort whitelist rejects with a 400 (this happened on the admin grants list).
+     */
+    @Test
+    void everyListEndpoint_documentsPageSizeAndSortAsSeparateFields_notOneObject() throws Exception {
+        for (String path : new String[] {"/api/v1/grants", "/api/v1/admin/grants"}) {
+            String params = "$.paths['" + path + "'].get.parameters";
+            mockMvc.perform(get("/v3/api-docs"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(params + "[?(@.name == 'page')]").isNotEmpty())
+                    .andExpect(jsonPath(params + "[?(@.name == 'size')]").isNotEmpty())
+                    .andExpect(jsonPath(params + "[?(@.name == 'sort')]").isNotEmpty())
+                    .andExpect(jsonPath(params + "[?(@.name == 'pageable')]").isEmpty());
+        }
+    }
+
+    @Test
+    void googleSignInExchange_isHiddenFromTheDocs() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/oauth/exchange']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/login']").exists());
+    }
 }
