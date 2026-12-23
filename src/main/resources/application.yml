@@ -12,6 +12,16 @@ spring:
     open-in-view: false          # no DB session held open during view rendering
     hibernate:
       ddl-auto: validate         # Hibernate only checks the schema; Flyway creates it. Never update/create.
+    properties:
+      hibernate:
+        # When lazy collections (a grant's stages/sectors) are loaded for one entity, load them for up to 50
+        # entities of the same page in ONE query. Without it, a page of 20 grants runs 40 extra queries (N+1).
+        default_batch_fetch_size: 50
+        # Every ORDER BY puts NULL values last, in ascending AND descending order (Postgres would put them first
+        # when descending). Needed so rolling grants (no deadline) always come last. Set here, globally, because
+        # Spring Data cannot apply "nulls last" per sort on Specification queries.
+        order_by:
+          default_null_ordering: last
   flyway:
     enabled: true
 
@@ -20,6 +30,12 @@ management:
     web:
       exposure:
         include: health          # only /actuator/health is exposed
+
+outpost:
+  jobs:
+    grant-expiry:
+      # Every night at 00:05 India time (fields: second minute hour day-of-month month day-of-week).
+      cron: "0 5 0 * * *"
 
 ---
 # LOCAL: docker compose Postgres. Every value can be overridden by an env var (see .env.example).
@@ -42,6 +58,10 @@ spring:
   config:
     activate:
       on-profile: test
+outpost:
+  jobs:
+    grant-expiry:
+      cron: "-"                  # "-" switches the schedule off; tests call the job directly with a fixed Clock
 
 ---
 # PROD: everything comes from env vars, no defaults, so a missing value fails at startup.
