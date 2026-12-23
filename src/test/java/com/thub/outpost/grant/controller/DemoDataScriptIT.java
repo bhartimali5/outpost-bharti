@@ -45,12 +45,14 @@ class DemoDataScriptIT extends AbstractIntegrationTest {
     TestAuth auth;
 
     String bearer;
+    String adminBearer;
 
     @BeforeEach
     void loadTheScript() throws Exception {
         cleaner.clean("grant", "founder");
         runScript();
         bearer = auth.newFounderBearer();
+        adminBearer = auth.newAdminBearer();
     }
 
     private void runScript() throws Exception {
@@ -172,7 +174,8 @@ class DemoDataScriptIT extends AbstractIntegrationTest {
     }
 
     private JsonNode fetch(String url) throws Exception {
-        return json.readTree(mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer))
+        String token = url.startsWith("/api/v1/admin/") ? adminBearer : bearer;
+        return json.readTree(mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 

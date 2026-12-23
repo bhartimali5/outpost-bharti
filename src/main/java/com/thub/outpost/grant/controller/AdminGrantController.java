@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,11 +32,14 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * Admin endpoints for managing grants. The controller only handles HTTP: it reads the request, calls the
  * service, and shapes the response. Business rules live in {@link GrantAdminService}.
  *
- * TODO(OP-027): these endpoints are open for now. Add @PreAuthorize("hasRole('ADMIN')") on this class and
- * protect /api/v1/admin/** in the security filter chain when admin login exists.
+ * Two walls (OP-027): the filter chain requires ADMIN for /api/v1/admin/**, and @PreAuthorize repeats it here.
+ * The chain rule protects every future admin URL by default but is a URL pattern: a controller mapped outside
+ * /api/v1/admin/ would escape it. The annotation protects the class wherever it is mapped but only if
+ * someone remembers to add it. Each catches the other's mistake.
  */
 @RestController
 @RequestMapping("/api/v1/admin/grants")
+@PreAuthorize("hasRole('ADMIN')")
 @Tag(name = OpenApiConfig.ADMIN_GRANTS)
 public class AdminGrantController {
 

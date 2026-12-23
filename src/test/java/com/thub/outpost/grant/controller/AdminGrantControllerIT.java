@@ -26,6 +26,11 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.thub.outpost.support.TestAuth;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -41,6 +46,10 @@ class AdminGrantControllerIT extends AbstractIntegrationTest {
     private static final String BASE = "/api/v1/admin/grants";
 
     @Autowired
+    WebApplicationContext context;
+    @Autowired
+    TestAuth auth;
+    /** Built in setUp: every request carries an ADMIN token unless the test sets its own Authorization header. */
     MockMvc mockMvc;
     @Autowired
     ObjectMapper json;
@@ -56,6 +65,10 @@ class AdminGrantControllerIT extends AbstractIntegrationTest {
     @BeforeEach
     void cleanTables() {
         cleaner.clean("grant"); // CASCADE also empties grant_stage and grant_sector
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(SecurityMockMvcConfigurers.springSecurity())
+                .defaultRequest(get("/").header(HttpHeaders.AUTHORIZATION, auth.newAdminBearer()))
+                .build();
     }
 
     // ---- create ----------------------------------------------------------------------------------

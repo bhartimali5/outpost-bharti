@@ -34,7 +34,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 /**
  * OP-025 admin half. The lookup tables hold seed data shared by every test, so these tests only ever create rows
@@ -45,6 +48,8 @@ class AdminLookupIT extends AbstractIntegrationTest {
     private static final String PREFIX = "OP025 ";
 
     @Autowired
+    WebApplicationContext context;
+    /** Built in tidy(): every request carries an ADMIN token unless the test sets its own Authorization header. */
     MockMvc mockMvc;
     @Autowired
     ObjectMapper json;
@@ -71,6 +76,11 @@ class AdminLookupIT extends AbstractIntegrationTest {
         jdbc.update("DELETE FROM sector WHERE name LIKE ?", PREFIX + "%");
         jdbc.update("UPDATE stage SET active = true");
         jdbc.update("UPDATE sector SET active = true");
+        // After the clean-up above, which deletes founders: the admin must be created last.
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(SecurityMockMvcConfigurers.springSecurity())
+                .defaultRequest(get("/").header(HttpHeaders.AUTHORIZATION, auth.newAdminBearer()))
+                .build();
     }
 
     private ResultActions create(String kind, Object body) throws Exception {

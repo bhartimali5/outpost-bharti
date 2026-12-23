@@ -223,9 +223,9 @@ class GrantSearchAndPagingIT extends AbstractIntegrationTest {
         grants.save(aGrant().named("Beta").build());
         grants.save(aGrant().named("Alpha").published().build());
 
-        mockMvc.perform(get("/api/v1/admin/grants").param("size", "51")).andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/v1/admin/grants").param("sort", "evil")).andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/v1/admin/grants").param("sort", "name,asc"))
+        mockMvc.perform(get("/api/v1/admin/grants").with(user("admin").roles("ADMIN")).param("size", "51")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/admin/grants").with(user("admin").roles("ADMIN")).param("sort", "evil")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/admin/grants").with(user("admin").roles("ADMIN")).param("sort", "name,asc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].name", containsInAnyOrder("Alpha", "Beta")))
                 .andExpect(jsonPath("$.content[0].name").value("Alpha"));

@@ -286,13 +286,13 @@ class GrantListingIT extends AbstractIntegrationTest {
                 "name", "Published by admin", "issuingBody", "DPIIT", "issuingBodyType", "CENTRAL",
                 "type", "GRANT", "summary", "s", "sourceUrl", "https://example.org/x",
                 "stageIds", List.of(stageA.getId().toString()));
-        String created = mockMvc.perform(post("/api/v1/admin/grants").contentType(MediaType.APPLICATION_JSON)
+        String created = mockMvc.perform(post("/api/v1/admin/grants").with(user("admin").roles("ADMIN")).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(body)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String id = json.readTree(created).get("id").asText();
 
         listing().andExpect(jsonPath("$.content", hasSize(0))); // still a draft
-        mockMvc.perform(post("/api/v1/admin/grants/" + UUID.fromString(id) + "/publish")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/admin/grants/" + UUID.fromString(id) + "/publish").with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
 
         listing().andExpect(jsonPath("$.content[*].name", contains("Published by admin")));
     }
