@@ -45,7 +45,14 @@ class AdminRoutesSecurityIT extends AbstractIntegrationTest {
                 Arguments.of("POST", "/api/v1/admin/lookups/stages", 400),
                 Arguments.of("PUT", "/api/v1/admin/lookups/stages/" + id, 400),
                 Arguments.of("DELETE", "/api/v1/admin/lookups/stages/" + id, 404),
-                Arguments.of("GET", "/api/v1/admin/lookups/sectors", 200));
+                Arguments.of("GET", "/api/v1/admin/lookups/sectors", 200),
+                Arguments.of("GET", "/api/v1/admin/partners", 200),
+                Arguments.of("POST", "/api/v1/admin/partners", 400),
+                Arguments.of("GET", "/api/v1/admin/partners/" + id, 404),
+                Arguments.of("PUT", "/api/v1/admin/partners/" + id, 400),
+                Arguments.of("DELETE", "/api/v1/admin/partners/" + id, 404),
+                Arguments.of("POST", "/api/v1/admin/partners/" + id + "/feature", 404),
+                Arguments.of("POST", "/api/v1/admin/partners/" + id + "/unfeature", 404));
     }
 
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request(String method, String url,
