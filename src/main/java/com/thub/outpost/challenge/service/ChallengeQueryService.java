@@ -1,6 +1,8 @@
 package com.thub.outpost.challenge.service;
 
+import com.thub.outpost.challenge.dto.ApplyLinkResponse;
 import com.thub.outpost.challenge.dto.ChallengeCardResponse;
+import com.thub.outpost.challenge.dto.ChallengeDetailResponse;
 import com.thub.outpost.challenge.dto.ChallengeFilter;
 import com.thub.outpost.challenge.entity.Challenge;
 import com.thub.outpost.challenge.repository.ChallengeRepository;
@@ -8,8 +10,10 @@ import com.thub.outpost.challenge.repository.ChallengeSpecifications;
 import com.thub.outpost.common.ListingSupport;
 import com.thub.outpost.common.PageResponse;
 import com.thub.outpost.common.error.FieldIssue;
+import com.thub.outpost.common.error.NotFoundException;
 import com.thub.outpost.common.error.ValidationException;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -36,6 +40,26 @@ public class ChallengeQueryService {
         Page<Challenge> result = challenges.findAll(ChallengeSpecifications.forFilter(filter),
                 ListingSupport.pageRequest(page, size, sortFor(sort)));
         return PageResponse.from(result, ChallengeCardResponse::from);
+    }
+
+    /**
+     * One published challenge, open or closed. A draft gets exactly the same 404 as an id that does not exist
+     * (CHALLENGE_NOT_FOUND), so the API does not reveal that an unpublished challenge is there.
+     */
+    public ChallengeDetailResponse get(UUID id) {
+        return challenges.findByIdAndPublishedTrue(id)
+                .map(ChallengeDetailResponse::from)
+                .orElseThrow(() -> new NotFoundException("Challenge", id));
+    }
+
+    /**
+     * The connect action: the apply link plus the status. It only READS: Outpost does not track who applies (spec p.4),
+     * so nothing is recorded here, not even a counter.
+     */
+    public ApplyLinkResponse applyLink(UUID id) {
+        return challenges.findByIdAndPublishedTrue(id)
+                .map(c -> new ApplyLinkResponse(c.getApplyUrl(), c.getStatus()))
+                .orElseThrow(() -> new NotFoundException("Challenge", id));
     }
 
     /** The distinct themes of published challenges, alphabetical. */

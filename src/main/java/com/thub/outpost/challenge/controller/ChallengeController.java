@@ -1,6 +1,8 @@
 package com.thub.outpost.challenge.controller;
 
+import com.thub.outpost.challenge.dto.ApplyLinkResponse;
 import com.thub.outpost.challenge.dto.ChallengeCardResponse;
+import com.thub.outpost.challenge.dto.ChallengeDetailResponse;
 import com.thub.outpost.challenge.dto.ChallengeFilter;
 import com.thub.outpost.challenge.service.ChallengeQueryService;
 import com.thub.outpost.common.OpenApiConfig;
@@ -9,8 +11,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
+import java.util.UUID;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,5 +52,32 @@ public class ChallengeController {
     @ApiResponse(responseCode = "200", description = "Distinct themes of published challenges, alphabetical")
     public List<String> themes() {
         return service.themes();
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "One published challenge (card fields plus the detail section when it has one)")
+    @ApiResponse(responseCode = "200", description = "The challenge, open or closed; detail keys are absent without detail")
+    @ApiResponse(responseCode = "404", description = "CHALLENGE_NOT_FOUND (also for drafts)")
+    public ChallengeDetailResponse get(@PathVariable UUID id) {
+        return service.get(id);
+    }
+
+    /**
+     * Returns the link as JSON, not a 302 redirect. Why:
+     * <ul>
+     *   <li>The response can say the challenge is CLOSED, which a redirect cannot, so the frontend can show "this
+     *       challenge is closed" before sending the founder away.</li>
+     *   <li>The API is called with fetch/XHR and an Authorization header. A browser follows a cross-origin redirect
+     *       with that kind of call only in limited ways, and the founder's token must not travel to the corporate's
+     *       site. With JSON the client decides, and navigates with window.open.</li>
+     *   <li>It is a plain GET with no side effects, and nothing is recorded: Outpost does not track applications.</li>
+     * </ul>
+     */
+    @GetMapping("/{id}/apply")
+    @Operation(summary = "The apply link and the challenge status (JSON, nothing is recorded)")
+    @ApiResponse(responseCode = "200", description = "applyUrl and status")
+    @ApiResponse(responseCode = "404", description = "CHALLENGE_NOT_FOUND (also for drafts)")
+    public ApplyLinkResponse apply(@PathVariable UUID id) {
+        return service.applyLink(id);
     }
 }
