@@ -119,6 +119,8 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
                 Arguments.of("POST", "/api/v1/me/onboarding", 400),
                 Arguments.of("GET", "/api/v1/grants", 200),
                 Arguments.of("GET", "/api/v1/grants/{grantId}", 200),
+                Arguments.of("GET", "/api/v1/challenges", 200),
+                Arguments.of("GET", "/api/v1/challenges/themes", 200),
                 Arguments.of("POST", "/api/v1/lookups/stages", 405)); // GET-only public; a write needs a token
     }
 

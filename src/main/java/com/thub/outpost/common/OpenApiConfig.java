@@ -24,6 +24,7 @@ public class OpenApiConfig {
     public static final String ADMIN_GRANTS = "Admin – Grants";
     public static final String AUTH = "Auth";
     public static final String ME = "Me";
+    public static final String CHALLENGES = "Challenges";
     public static final String LOOKUPS = "Lookups";
     public static final String ADMIN_LOOKUPS = "Admin – Lookups";
     public static final String ADMIN_PARTNERS = "Admin – Partners";
@@ -54,6 +55,7 @@ public class OpenApiConfig {
                         new Tag().name(ADMIN_GRANTS).description("Manage grants (admin)"),
                         new Tag().name(AUTH).description("Sign up and log in"),
                         new Tag().name(ME).description("Your account"),
+                        new Tag().name(CHALLENGES).description("Corporate challenges for founders"),
                         new Tag().name(LOOKUPS).description("Stages and sectors"),
                         new Tag().name(ADMIN_LOOKUPS).description("Manage stages and sectors (admin)"),
                         new Tag().name(ADMIN_PARTNERS).description("Manage partners (admin)"),
