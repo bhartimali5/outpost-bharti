@@ -136,4 +136,158 @@ class ChallengeAdminServiceTest {
         assertThatThrownBy(() -> service.close(id)).isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> service.delete(id)).isInstanceOf(NotFoundException.class);
     }
+
+    // ---- OP-035: the rest of the admin rules ------------------------------------------------------
+
+    @Test
+    void create_collectsEveryProblemAtOnce_andSavesNothing() {
+        UUID unknown = UUID.randomUUID();
+        when(sectors.findById(unknown)).thenReturn(Optional.empty());
+        ChallengeRequest bad = new ChallengeRequest("Tata", null, "Title", unknown, "Theme", TODAY.minusDays(1),
+                "https://tata.example/apply", "Problem", null, null, null, null, null);
+
+        assertThatThrownBy(() -> service.create(bad)).isInstanceOfSatisfying(ValidationException.class,
+                e -> assertThat(fieldsOf(e)).containsExactlyInAnyOrder("sectorId", "deadline", "lookingFor"));
+        verify(challenges, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void create_withADeactivatedSector_isRefused() {
+        sector.update("AgriTech", 1, false);
+        when(sectors.findById(sector.getId())).thenReturn(Optional.of(sector));
+
+        assertThatThrownBy(() -> service.create(request(TODAY, null, null, null)))
+                .isInstanceOfSatisfying(ValidationException.class, e -> assertThat(fieldsOf(e)).containsExactly("sectorId"));
+    }
+
+    @Test
+    void create_makesAnOpenDraft_trimsText_andComputesHasDetail() {
+        when(sectors.findById(sector.getId())).thenReturn(Optional.of(sector));
+        when(challenges.saveAndFlush(any(Challenge.class))).thenAnswer(call -> call.getArgument(0));
+        ChallengeRequest withDetail = new ChallengeRequest("  Tata  ", "  ", " Title ", sector.getId(), " Theme ", TODAY,
+                "https://tata.example/apply", " Problem ", " Looking ", null, null, null, ChallengeStatus.CLOSED);
+
+        var response = service.create(withDetail);
+
+        assertThat(response.corporateName()).isEqualTo("Tata");
+        assertThat(response.title()).isEqualTo("Title");
+        assertThat(response.theme()).isEqualTo("Theme");
+        assertThat(response.corporateLogoUrl()).isNull(); // blank counts as not given
+        assertThat(response.hasDetail()).isTrue();
+        assertThat(response.published()).isFalse();
+        assertThat(response.status()).isEqualTo(ChallengeStatus.OPEN); // a status on create is ignored
+    }
+
+    @Test
+    void update_toTheSameSector_neverLooksItUp_soADeactivatedSectorIsKept() {
+        sector.update("AgriTech", 1, false);
+        Challenge challenge = aChallenge(sector).withDeadline(TODAY).build();
+        UUID id = UUID.randomUUID();
+        when(challenges.findById(id)).thenReturn(Optional.of(challenge));
+        when(challenges.saveAndFlush(challenge)).thenReturn(challenge);
+
+        assertThat(service.update(id, request(TODAY, null, null, null)).sector().id()).isEqualTo(sector.getId());
+        verify(sectors, never()).findById(any());
+    }
+
+    @Test
+    void update_toADifferentDeactivatedSector_isRefused_andNothingChanges() {
+        Sector other = new Sector("FinTech", 2);
+        ReflectionTestUtils.setField(other, "id", UUID.randomUUID());
+        other.update("FinTech", 2, false);
+        Challenge challenge = aChallenge(sector).titled("Before").withDeadline(TODAY).build();
+        UUID id = UUID.randomUUID();
+        when(challenges.findById(id)).thenReturn(Optional.of(challenge));
+        when(sectors.findById(other.getId())).thenReturn(Optional.of(other));
+        ChallengeRequest toOther = new ChallengeRequest("Tata", null, "After", other.getId(), "Theme", TODAY,
+                "https://tata.example/apply", null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> service.update(id, toOther)).isInstanceOf(ValidationException.class);
+        assertThat(challenge.getTitle()).isEqualTo("Before");
+        verify(challenges, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void update_canAddAndRemoveTheDetailSection_andHasDetailFollows() {
+        Challenge challenge = aChallenge(sector).withDeadline(TODAY).build();
+        UUID id = UUID.randomUUID();
+        when(challenges.findById(id)).thenReturn(Optional.of(challenge));
+        when(challenges.saveAndFlush(challenge)).thenReturn(challenge);
+
+        assertThat(service.update(id, request(TODAY, "Problem", "Looking", null)).hasDetail()).isTrue();
+        assertThat(service.update(id, request(TODAY, null, null, null)).hasDetail()).isFalse();
+        assertThat(challenge.getLookingFor()).isNull(); // a left-out field is cleared (full replace)
+    }
+
+    @Test
+    void update_neverChangesPublished() {
+        Challenge challenge = aChallenge(sector).withDeadline(TODAY).published().build();
+        UUID id = UUID.randomUUID();
+        when(challenges.findById(id)).thenReturn(Optional.of(challenge));
+        when(challenges.saveAndFlush(challenge)).thenReturn(challenge);
+
+        assertThat(service.update(id, request(TODAY, null, null, null)).published()).isTrue();
+    }
+
+    @Test
+    void update_canCloseAnOpenChallenge_andAClosedOneStaysClosedWhenTheRequestSaysClosed() {
+        Challenge challenge = aChallenge(sector).withDeadline(TODAY).build();
+        UUID id = UUID.randomUUID();
+        when(challenges.findById(id)).thenReturn(Optional.of(challenge));
+        when(challenges.saveAndFlush(challenge)).thenReturn(challenge);
+
+        assertThat(service.update(id, request(TODAY, null, null, ChallengeStatus.OPEN)).status())
+                .isEqualTo(ChallengeStatus.OPEN);
+        assertThat(service.update(id, request(TODAY, null, null, ChallengeStatus.CLOSED)).status())
+                .isEqualTo(ChallengeStatus.CLOSED);
+        assertThat(service.update(id, request(TODAY, null, null, ChallengeStatus.CLOSED)).status())
+                .isEqualTo(ChallengeStatus.CLOSED);
+        assertThat(service.update(id, request(TODAY, null, null, null)).status()).isEqualTo(ChallengeStatus.CLOSED);
+    }
+
+    @Test
+    void close_isIdempotent_andLeavesPublishedAlone() {
+        Challenge challenge = aChallenge(sector).published().build();
+        UUID id = UUID.randomUUID();
+        when(challenges.findById(id)).thenReturn(Optional.of(challenge));
+        when(challenges.saveAndFlush(challenge)).thenReturn(challenge);
+
+        service.close(id);
+        var again = service.close(id);
+
+        assertThat(again.status()).isEqualTo(ChallengeStatus.CLOSED);
+        assertThat(again.published()).isTrue();
+    }
+
+    @Test
+    void publishAndUnpublish_neverChangeTheStatus_soAClosedChallengeCanBePublished() {
+        Challenge challenge = aChallenge(sector).closed().build();
+        UUID id = UUID.randomUUID();
+        when(challenges.findById(id)).thenReturn(Optional.of(challenge));
+        when(challenges.saveAndFlush(challenge)).thenReturn(challenge);
+
+        assertThat(service.publish(id).status()).isEqualTo(ChallengeStatus.CLOSED);
+        assertThat(service.unpublish(id).status()).isEqualTo(ChallengeStatus.CLOSED);
+    }
+
+    @Test
+    void delete_removesTheLoadedChallenge() {
+        Challenge challenge = aChallenge(sector).build();
+        UUID id = UUID.randomUUID();
+        when(challenges.findById(id)).thenReturn(Optional.of(challenge));
+
+        service.delete(id);
+
+        verify(challenges).delete(challenge);
+    }
+
+    @Test
+    void list_refusesASortFieldThatIsNotWhitelisted_andAPageThatIsTooBig() {
+        assertThatThrownBy(() -> service.list(null, null, org.springframework.data.domain.PageRequest.of(0, 20,
+                org.springframework.data.domain.Sort.by("applyUrl")))).isInstanceOf(ValidationException.class);
+        assertThatThrownBy(() -> service.list(null, null, org.springframework.data.domain.PageRequest.of(0, 51)))
+                .isInstanceOf(ValidationException.class);
+        verify(challenges, never()).findAll(any(org.springframework.data.jpa.domain.Specification.class),
+                any(org.springframework.data.domain.Pageable.class));
+    }
 }

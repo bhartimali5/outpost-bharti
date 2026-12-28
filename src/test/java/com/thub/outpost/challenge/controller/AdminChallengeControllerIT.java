@@ -270,6 +270,63 @@ class AdminChallengeControllerIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.sector.id").value(sector.getId().toString()));
     }
 
+    @Test
+    void put_canAddTheDetailSectionLater_andHasDetailTurnsTrue() throws Exception {
+        String id = createdId(body("No detail yet"));
+        mockMvc.perform(get(BASE + "/" + id)).andExpect(jsonPath("$.hasDetail").value(false));
+
+        replace(id, withDetail(body("No detail yet"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasDetail").value(true))
+                .andExpect(jsonPath("$.problemStatement").value("Spoilage in the cold chain is 20%"));
+    }
+
+    @Test
+    void put_toADeactivatedSector_is400_andNothingChanges() throws Exception {
+        String id = createdId(body("Stays put"));
+        jdbc.update("UPDATE sector SET active = false WHERE id = ?", otherSector.getId());
+        Map<String, Object> toInactive = body("Stays put");
+        toInactive.put("sectorId", otherSector.getId().toString());
+
+        replace(id, toInactive).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[?(@.field == 'sectorId')]").isNotEmpty());
+
+        mockMvc.perform(get(BASE + "/" + id)).andExpect(jsonPath("$.sector.id").value(sector.getId().toString()));
+    }
+
+    @Test
+    void put_withBlankOptionalFields_clearsThem() throws Exception {
+        String id = createdId(withDetail(body("Has everything")));
+        Map<String, Object> blanked = body("Has everything");
+        blanked.put("corporateLogoUrl", "   ");
+        blanked.put("eligibility", "");
+
+        replace(id, blanked).andExpect(status().isOk())
+                .andExpect(jsonPath("$.corporateLogoUrl").value((Object) null))
+                .andExpect(jsonPath("$.eligibility").value((Object) null))
+                .andExpect(jsonPath("$.hasDetail").value(false));
+    }
+
+    @Test
+    void list_sortsByDeadline_andRejectsAnEntityFieldThatIsNotWhitelisted() throws Exception {
+        challenges.save(aChallenge(sector).titled("Later").withDeadline(today.plusDays(9)).build());
+        challenges.save(aChallenge(sector).titled("Sooner").withDeadline(today.plusDays(2)).build());
+
+        mockMvc.perform(get(BASE).param("sort", "deadline,asc"))
+                .andExpect(jsonPath("$.content[*].title", contains("Sooner", "Later")));
+        mockMvc.perform(get(BASE).param("sort", "applyUrl")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PAGE_REQUEST"));
+    }
+
+    @Test
+    void unpublishingADraft_isHarmless_andPublishingAClosedChallengeKeepsItClosed() throws Exception {
+        String id = createdId(body("Odd order"));
+        mockMvc.perform(post(BASE + "/" + id + "/unpublish")).andExpect(jsonPath("$.published").value(false));
+        mockMvc.perform(post(BASE + "/" + id + "/close")).andExpect(status().isOk());
+
+        mockMvc.perform(post(BASE + "/" + id + "/publish")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.published").value(true)).andExpect(jsonPath("$.status").value("CLOSED"));
+    }
+
     // ---- close -----------------------------------------------------------------------------------
 
     @Test
