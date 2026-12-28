@@ -42,23 +42,10 @@ public class GrantController {
      * The default sort is deadline (soonest first, rolling grants last), then name.
      */
     @GetMapping
-    @Operation(summary = "Browse published grants",
-            description = """
-                    Published, non-expired grants only. All filters are optional and combine with AND.
-                    q: keyword search over name, issuing body and summary (case-insensitive, partial words match).
-                    amountBand is based on the grant's maximum amount: UNDER_10L (< 10 lakh), 10L_50L, 50L_1CR, OVER_1CR (>= 1 crore).
-                    deadline: OPEN_NOW (rolling or not yet passed), CLOSING_THIS_MONTH, ROLLING (no deadline).
-                    includeExpired: expired grants are hidden by default; true includes them, marked expired: true.
-                    Paging: size is at most 50 (400 above that). sort may be deadline, name or createdAt, for example
-                    sort=name,desc (anything else is a 400). The default is deadline soonest first, then name.
-                    Rolling grants (no deadline) always come last.""")
+    @Operation(summary = "Browse published grants (filters optional, max 50 per page)")
     // The empty-state contract, stated where clients read it: no matches is a normal, successful answer.
-    @ApiResponse(responseCode = "200", description = """
-            One page of grant cards. EMPTY-STATE CONTRACT: when nothing matches (no grants at all, or no grants for \
-            these filters) the response is still 200, with content = [], totalElements = 0 and totalPages = 0. \
-            It is never a 404. Clients show their "no results" message when content is empty.""")
-    @ApiResponse(responseCode = "400", description = "An unknown filter value, size above 50 or a sort field that is "
-            + "not allowed. errors[] says which.",
+    @ApiResponse(responseCode = "200", description = "A page of grants; empty is 200 with content [], never a 404")
+    @ApiResponse(responseCode = "400", description = "Invalid filter, size or sort",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     public PageResponse<GrantCardResponse> list(
             @ParameterObject GrantFilter filter,
@@ -67,14 +54,11 @@ public class GrantController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Grant detail page",
-            description = "Everything a founder needs to decide, plus sourceUrl: the link to the real application. "
-                    + "Expired grants are still returned, with expired: true.")
-    @ApiResponse(responseCode = "200", description = "The grant.")
-    @ApiResponse(responseCode = "404", description = "GRANT_NOT_FOUND: no published grant has this id. "
-            + "Drafts get the same 404 as ids that do not exist.",
+    @Operation(summary = "One published grant")
+    @ApiResponse(responseCode = "200", description = "The grant")
+    @ApiResponse(responseCode = "404", description = "GRANT_NOT_FOUND (also for drafts)",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "400", description = "The id is not a valid UUID.",
+    @ApiResponse(responseCode = "400", description = "Invalid UUID",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     public GrantDetailResponse get(@PathVariable UUID id) {
         return service.get(id);

@@ -152,7 +152,7 @@ class GrantDetailIT extends AbstractIntegrationTest {
     void detail_requiresASignedInUser() throws Exception {
         UUID id = save(aGrant().published().build());
 
-        mockMvc.perform(get("/api/v1/grants/" + id)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/grants/" + id)).andExpect(status().isUnauthorized());
     }
 
     // ---- empty-state contract --------------------------------------------------------------------
@@ -194,8 +194,6 @@ class GrantDetailIT extends AbstractIntegrationTest {
     void theEmptyStateContractAndThe404AreDocumentedInOpenApi() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths['/api/v1/grants'].get.responses['200'].description",
-                        containsString("EMPTY-STATE CONTRACT")))
                 .andExpect(jsonPath("$.paths['/api/v1/grants'].get.responses['200'].description",
                         containsString("never a 404")))
                 .andExpect(jsonPath("$.paths['/api/v1/grants/{id}'].get.responses['404'].description",

@@ -24,18 +24,49 @@ spring:
           default_null_ordering: last
   flyway:
     enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            # client-id and client-secret are set per profile below. Spring knows Google's endpoints already.
+            # In Google Cloud Console, register the redirect URI <server>/login/oauth2/code/google
+            # (locally http://localhost:8080/login/oauth2/code/google).
+            scope: openid,email,profile
 
 management:
   endpoints:
     web:
       exposure:
         include: health          # only /actuator/health is exposed
+  health:
+    mail:
+      # Email is sent in the background and a failure only delays one message, so an SMTP outage must not mark
+      # the whole application DOWN (which would make a load balancer stop sending it traffic).
+      enabled: false
 
 outpost:
   jobs:
     grant-expiry:
       # Every night at 00:05 India time (fields: second minute hour day-of-month month day-of-week).
       cron: "0 5 0 * * *"
+  security:
+    jwt:
+      # The HS256 signing secret comes from each profile below (never a real secret in git). At least 32 bytes:
+      # HS256 needs a 256-bit key, and a shorter one makes forging tokens by brute force feasible.
+      issuer: outpost
+      access-token-ttl: 30m
+      refresh-token-ttl: 30d
+  email:
+    from: "Outpost <no-reply@outpost.local>"
+  email-verification:
+    token-ttl: 24h               # how long a verification link works
+    resend-interval: 1m          # at most one verification email per minute per address
+  password-reset:
+    token-ttl: 1h                # how long a reset link works
+    resend-interval: 1m          # at most one reset email per minute per account
+  oauth:
+    login-code-ttl: 1m           # the one-time code after Google sign-in must be exchanged within a minute
 
 ---
 # LOCAL: docker compose Postgres. Every value can be overridden by an env var (see .env.example).
@@ -47,10 +78,38 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/outpost}
     username: ${SPRING_DATASOURCE_USERNAME:outpost}
     password: ${SPRING_DATASOURCE_PASSWORD:outpost}
+  mail:
+    # Mailpit from docker-compose: catches every email; read them at http://localhost:8025
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            # The lead provides the real values; never commit them. Without them the app still starts, and
+            # "Sign in with Google" ends on a Google error page.
+            client-id: ${GOOGLE_CLIENT_ID:not-configured}
+            client-secret: ${GOOGLE_CLIENT_SECRET:not-configured}
 management:
   endpoint:
     health:
       show-details: always       # shows the db component while developing
+outpost:
+  email-verification:
+    # Where the verification email links to: the frontend page that calls POST /api/v1/auth/verify.
+    link-base-url: "${OUTPOST_VERIFY_EMAIL_URL:http://localhost:3000/verify-email?token=}"
+  password-reset:
+    link-base-url: "${OUTPOST_RESET_PASSWORD_URL:http://localhost:3000/reset-password?token=}"
+  oauth:
+    redirect-url: ${OUTPOST_OAUTH_REDIRECT_URL:http://localhost:3000/oauth/callback}
+  security:
+    jwt:
+      # Development-only default so the app starts without setup. Not a secret: never use it outside your machine.
+      secret: ${OUTPOST_JWT_SECRET:local-development-only-secret-do-not-use-in-prod}
+    cors:
+      # Typical frontend dev servers (React/Next on 3000, Vite on 5173). Comma-separated.
+      allowed-origins: ${OUTPOST_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
 
 ---
 # TEST: no datasource here on purpose. Testcontainers supplies the URL at test time (story OP-008).
@@ -58,10 +117,29 @@ spring:
   config:
     activate:
       on-profile: test
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-google-client-id
+            client-secret: test-google-client-secret
 outpost:
   jobs:
     grant-expiry:
       cron: "-"                  # "-" switches the schedule off; tests call the job directly with a fixed Clock
+  security:
+    jwt:
+      secret: test-only-secret-at-least-32-bytes-long-0123456789
+    cors:
+      allowed-origins: http://localhost:3000
+  # No spring.mail.host in tests: SmtpEmailSender is not created, and FakeEmailSender captures the emails instead.
+  email-verification:
+    link-base-url: "http://localhost:3000/verify-email?token="
+  password-reset:
+    link-base-url: "http://localhost:3000/reset-password?token="
+  oauth:
+    redirect-url: http://localhost:3000/oauth/callback
 
 ---
 # PROD: everything comes from env vars, no defaults, so a missing value fails at startup.
@@ -73,7 +151,33 @@ spring:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
+  mail:
+    host: ${SPRING_MAIL_HOST}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
 management:
   endpoint:
     health:
       show-details: never
+outpost:
+  email:
+    from: ${OUTPOST_EMAIL_FROM}
+  email-verification:
+    link-base-url: ${OUTPOST_VERIFY_EMAIL_URL}
+  password-reset:
+    link-base-url: ${OUTPOST_RESET_PASSWORD_URL}
+  oauth:
+    redirect-url: ${OUTPOST_OAUTH_REDIRECT_URL}
+  security:
+    jwt:
+      secret: ${OUTPOST_JWT_SECRET}
+    cors:
+      allowed-origins: ${OUTPOST_CORS_ALLOWED_ORIGINS}
