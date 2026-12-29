@@ -12,9 +12,9 @@ import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Function;
+import com.thub.outpost.common.ListingSupport;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
@@ -71,11 +71,11 @@ public final class GrantSpecifications {
      * directory of a few thousand grants. When it grows, switch to a pg_trgm GIN index or full-text search.
      */
     public static Specification<Grant> matchesKeyword(String text) {
-        String pattern = "%" + escapeLikeWildcards(text.trim().toLowerCase(Locale.ROOT)) + "%";
+        String pattern = ListingSupport.containsPattern(text);
         return (root, query, cb) -> cb.or(
-                cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
-                cb.like(cb.lower(root.get("issuingBody")), pattern, LIKE_ESCAPE),
-                cb.like(cb.lower(root.get("summary")), pattern, LIKE_ESCAPE));
+                cb.like(cb.lower(root.get("name")), pattern, ListingSupport.LIKE_ESCAPE),
+                cb.like(cb.lower(root.get("issuingBody")), pattern, ListingSupport.LIKE_ESCAPE),
+                cb.like(cb.lower(root.get("summary")), pattern, ListingSupport.LIKE_ESCAPE));
     }
 
     public static Specification<Grant> hasIssuingBodyType(IssuingBodyType issuingBodyType) {
@@ -137,15 +137,5 @@ public final class GrantSpecifications {
 
     private static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text;
-    }
-
-    private static final char LIKE_ESCAPE = '\\';
-
-    /**
-     * In a LIKE pattern, % and _ are wildcards. A user searching for "100%" means the literal percent sign, so
-     * those characters (and the escape character itself) are escaped. Without this, "%" would match everything.
-     */
-    private static String escapeLikeWildcards(String text) {
-        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

@@ -1,9 +1,11 @@
 package com.thub.outpost.common;
 
+import static com.thub.outpost.support.ChallengeBuilder.aChallenge;
 import static com.thub.outpost.support.GrantBuilder.aGrant;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.thub.outpost.challenge.repository.ChallengeRepository;
 import com.thub.outpost.founder.entity.Founder;
 import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.grant.repository.GrantRepository;
@@ -47,18 +49,23 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
     @Autowired
     GrantRepository grants;
     @Autowired
+    ChallengeRepository challenges;
+    @Autowired
     StageRepository stages;
     @Autowired
     SectorRepository sectors;
 
     String grantId;
+    String challengeId;
     String founderBearer;
     String notOnboardedBearer;
 
     @BeforeEach
     void setUp() {
-        cleaner.clean("founder", "grant");
+        cleaner.clean("founder", "grant", "corporate_challenge");
         grantId = grants.save(aGrant().published().build()).getId().toString();
+        challengeId = challenges.save(aChallenge(sectors.findByActiveTrueOrderBySortOrderAscNameAsc().get(0))
+                .published().build()).getId().toString();
         Founder founder = founders.save(FounderBuilder.aFounder().verified().onboarded(
                 stages.findByActiveTrueOrderBySortOrderAscNameAsc().get(0),
                 sectors.findByActiveTrueOrderBySortOrderAscNameAsc().get(0)).build());
@@ -68,7 +75,7 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
 
     private MockHttpServletRequestBuilder request(String method, String url, String authorization) {
         MockHttpServletRequestBuilder request = MockMvcRequestBuilders
-                .request(HttpMethod.valueOf(method), url.replace("{grantId}", grantId))
+                .request(HttpMethod.valueOf(method), url.replace("{grantId}", grantId).replace("{challengeId}", challengeId))
                 .contentType(MediaType.APPLICATION_JSON).content("{}");
         return authorization == null ? request : request.header(HttpHeaders.AUTHORIZATION, authorization);
     }
@@ -119,6 +126,10 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
                 Arguments.of("POST", "/api/v1/me/onboarding", 400),
                 Arguments.of("GET", "/api/v1/grants", 200),
                 Arguments.of("GET", "/api/v1/grants/{grantId}", 200),
+                Arguments.of("GET", "/api/v1/challenges", 200),
+                Arguments.of("GET", "/api/v1/challenges/themes", 200),
+                Arguments.of("GET", "/api/v1/challenges/{challengeId}", 200),
+                Arguments.of("GET", "/api/v1/challenges/{challengeId}/apply", 200),
                 Arguments.of("POST", "/api/v1/lookups/stages", 405)); // GET-only public; a write needs a token
     }
 

@@ -50,6 +50,9 @@ outpost:
     grant-expiry:
       # Every night at 00:05 India time (fields: second minute hour day-of-month month day-of-week).
       cron: "0 5 0 * * *"
+    challenge-auto-close:
+      # At the start of every hour, India time, so a challenge closes within an hour of its deadline day ending.
+      cron: "0 0 * * * *"
   security:
     jwt:
       # The HS256 signing secret comes from each profile below (never a real secret in git). At least 32 bytes:
@@ -132,6 +135,8 @@ outpost:
   jobs:
     grant-expiry:
       cron: "-"                  # "-" switches the schedule off; tests call the job directly with a fixed Clock
+    challenge-auto-close:
+      cron: "-"
   security:
     jwt:
       secret: test-only-secret-at-least-32-bytes-long-0123456789
