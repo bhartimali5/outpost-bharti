@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -48,6 +49,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * </ul>
  */
 @Configuration
+@EnableMethodSecurity // turns on @PreAuthorize on controllers (wall 2 for /api/v1/admin/**)
 public class SecurityConfig {
 
     /** BCrypt work factor: each +1 doubles the time to hash (and to brute-force). 10 is the story's minimum. */
@@ -78,10 +80,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/lookups/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        // TODO(OP-027): REMOVE this line. Admin endpoints are open ONLY because admin login does not
-                        // exist yet (OP-010 story: "until OP-027 lands, admin endpoints are open").
-                        // OP-027 must require role ADMIN here, and fix AdminGrantSecurityPlaceholderIT.
-                        .requestMatchers("/api/v1/admin/**").permitAll()
+                        // Wall 1 of 2 (OP-027): every admin URL needs role ADMIN, including controllers added later.
+                        // Wall 2 is @PreAuthorize on each admin controller. hasRole("ADMIN") checks the authority
+                        // "ROLE_ADMIN" (Spring adds the prefix), which AuthenticatedFounder.authorities() grants.
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtAuthFilter(tokens, founders), UsernamePasswordAuthenticationFilter.class)
                 // Registered AFTER JwtAuthFilter has put the signed-in founder into the SecurityContext.

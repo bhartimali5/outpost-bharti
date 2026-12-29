@@ -103,6 +103,10 @@ outpost:
     link-base-url: "${OUTPOST_RESET_PASSWORD_URL:http://localhost:3000/reset-password?token=}"
   oauth:
     redirect-url: ${OUTPOST_OAUTH_REDIRECT_URL:http://localhost:3000/oauth/callback}
+  admin:
+    # Development-only admin, created at startup if missing. Not a secret: never use these outside your machine.
+    email: ${ADMIN_EMAIL:admin@outpost.local}
+    password: ${ADMIN_PASSWORD:local-admin-password}
   security:
     jwt:
       # Development-only default so the app starts without setup. Not a secret: never use it outside your machine.
@@ -176,6 +180,9 @@ outpost:
     link-base-url: ${OUTPOST_RESET_PASSWORD_URL}
   oauth:
     redirect-url: ${OUTPOST_OAUTH_REDIRECT_URL}
+  admin:
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}
   security:
     jwt:
       secret: ${OUTPOST_JWT_SECRET}

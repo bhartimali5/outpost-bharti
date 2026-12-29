@@ -14,6 +14,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,10 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * T-Hub edits the stage and sector dropdowns here (OP-025). {kind} is "stages" or "sectors".
  *
- * TODO(OP-027): like the admin grants endpoints, open until admin sign-in exists. OP-027 must require ADMIN.
+ * Admin only (OP-027): the filter chain requires ADMIN for /api/v1/admin/**, and @PreAuthorize repeats it here.
  */
 @RestController
 @RequestMapping("/api/v1/admin/lookups/{kind}")
+@PreAuthorize("hasRole('ADMIN')")
 @Tag(name = OpenApiConfig.ADMIN_LOOKUPS)
 public class AdminLookupController {
 
