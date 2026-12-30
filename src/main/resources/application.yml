@@ -124,6 +124,10 @@ spring:
   config:
     activate:
       on-profile: test
+  jpa:
+    properties:
+      hibernate:
+        generate_statistics: true  # lets tests count the SQL statements a request runs (the N+1 checks)
   security:
     oauth2:
       client:

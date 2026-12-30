@@ -19,6 +19,9 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -86,6 +89,18 @@ public class Mentor extends Auditable {
             joinColumns = @JoinColumn(name = "mentor_id"),
             inverseJoinColumns = @JoinColumn(name = "tag_id"))
     private Set<ExpertiseTag> expertise = new HashSet<>();
+
+    /**
+     * The tag names of this mentor, alphabetical, computed by the database INSIDE the query that loads the mentor
+     * (a correlated sub-select). It is read-only and exists for the listing card: a page of 20 mentors needs their
+     * tag names, and loading the real {@link #expertise} collection for them costs an extra query, while a fetch
+     * join cannot be combined with paging. With this column a page is one SELECT (plus the count). It is NULL for a
+     * mentor without tags; use {@link #getExpertiseNames()}. The detail page uses the real collection.
+     */
+    @Formula("(select array_agg(t.name order by t.name) from mentor_expertise me "
+            + "join expertise_tag t on t.id = me.tag_id where me.mentor_id = id)")
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    private String[] expertiseNames;
 
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "mentor_link", joinColumns = @JoinColumn(name = "mentor_id"))
@@ -198,6 +213,11 @@ public class Mentor extends Auditable {
     /** Read-only view: change the tags with addExpertise and removeExpertise. */
     public Set<ExpertiseTag> getExpertise() {
         return java.util.Collections.unmodifiableSet(expertise);
+    }
+
+    /** The tag names, alphabetical, read with the mentor (see the field). Empty when there are no tags. */
+    public List<String> getExpertiseNames() {
+        return expertiseNames == null ? List.of() : List.of(expertiseNames);
     }
 
     public void addExpertise(ExpertiseTag tag) {
