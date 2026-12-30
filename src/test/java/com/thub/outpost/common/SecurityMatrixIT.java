@@ -2,6 +2,7 @@ package com.thub.outpost.common;
 
 import static com.thub.outpost.support.ChallengeBuilder.aChallenge;
 import static com.thub.outpost.support.GrantBuilder.aGrant;
+import static com.thub.outpost.support.MentorBuilder.aMentor;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -10,6 +11,7 @@ import com.thub.outpost.founder.entity.Founder;
 import com.thub.outpost.founder.repository.FounderRepository;
 import com.thub.outpost.grant.repository.GrantRepository;
 import com.thub.outpost.lookup.repository.SectorRepository;
+import com.thub.outpost.mentor.repository.MentorRepository;
 import com.thub.outpost.lookup.repository.StageRepository;
 import com.thub.outpost.support.AbstractIntegrationTest;
 import com.thub.outpost.support.FounderBuilder;
@@ -51,19 +53,23 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
     @Autowired
     ChallengeRepository challenges;
     @Autowired
+    MentorRepository mentors;
+    @Autowired
     StageRepository stages;
     @Autowired
     SectorRepository sectors;
 
     String grantId;
     String challengeId;
+    String mentorId;
     String founderBearer;
     String notOnboardedBearer;
 
     @BeforeEach
     void setUp() {
-        cleaner.clean("founder", "grant", "corporate_challenge");
+        cleaner.clean("founder", "grant", "corporate_challenge", "mentor");
         grantId = grants.save(aGrant().published().build()).getId().toString();
+        mentorId = mentors.save(aMentor().published().build()).getId().toString();
         challengeId = challenges.save(aChallenge(sectors.findByActiveTrueOrderBySortOrderAscNameAsc().get(0))
                 .published().build()).getId().toString();
         Founder founder = founders.save(FounderBuilder.aFounder().verified().onboarded(
@@ -75,7 +81,8 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
 
     private MockHttpServletRequestBuilder request(String method, String url, String authorization) {
         MockHttpServletRequestBuilder request = MockMvcRequestBuilders
-                .request(HttpMethod.valueOf(method), url.replace("{grantId}", grantId).replace("{challengeId}", challengeId))
+                .request(HttpMethod.valueOf(method), url.replace("{grantId}", grantId).replace("{challengeId}", challengeId)
+                .replace("{mentorId}", mentorId))
                 .contentType(MediaType.APPLICATION_JSON).content("{}");
         return authorization == null ? request : request.header(HttpHeaders.AUTHORIZATION, authorization);
     }
@@ -127,6 +134,7 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
                 Arguments.of("GET", "/api/v1/grants", 200),
                 Arguments.of("GET", "/api/v1/grants/{grantId}", 200),
                 Arguments.of("GET", "/api/v1/mentors", 200),
+                Arguments.of("GET", "/api/v1/mentors/{mentorId}", 200),
                 Arguments.of("GET", "/api/v1/challenges", 200),
                 Arguments.of("GET", "/api/v1/challenges/themes", 200),
                 Arguments.of("GET", "/api/v1/challenges/{challengeId}", 200),

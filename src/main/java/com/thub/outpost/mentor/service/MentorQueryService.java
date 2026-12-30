@@ -2,11 +2,15 @@ package com.thub.outpost.mentor.service;
 
 import com.thub.outpost.common.ListingSupport;
 import com.thub.outpost.common.PageResponse;
+import com.thub.outpost.common.error.NotFoundException;
 import com.thub.outpost.mentor.dto.MentorCardResponse;
+import com.thub.outpost.mentor.dto.MentorDetailResponse;
 import com.thub.outpost.mentor.dto.MentorFilter;
 import com.thub.outpost.mentor.entity.Mentor;
+import com.thub.outpost.mentor.entity.MentorStatus;
 import com.thub.outpost.mentor.repository.MentorRepository;
 import com.thub.outpost.mentor.repository.MentorSpecifications;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -35,5 +39,15 @@ public class MentorQueryService {
         Page<Mentor> result = mentors.findAll(MentorSpecifications.forFilter(filter),
                 ListingSupport.pageRequest(page, size, ORDER));
         return PageResponse.from(result, MentorCardResponse::from);
+    }
+
+    /**
+     * One approved, published mentor. Anyone else (pending, rejected, unpublished, or an id that does not exist) gets
+     * the same 404 MENTOR_NOT_FOUND, so the API does not reveal that an application is waiting.
+     */
+    public MentorDetailResponse get(UUID id) {
+        return mentors.findByIdAndPublishedTrueAndStatus(id, MentorStatus.APPROVED)
+                .map(MentorDetailResponse::from)
+                .orElseThrow(() -> new NotFoundException("Mentor", id));
     }
 }
