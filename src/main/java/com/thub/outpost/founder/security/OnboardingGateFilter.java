@@ -49,6 +49,8 @@ public class OnboardingGateFilter extends OncePerRequestFilter {
             new Exemption("POST", "/api/v1/me/onboarding"),
             // The stage and sector dropdowns of the onboarding form. GET only.
             new Exemption("GET", "/api/v1/lookups/**"),
+            // A public form (OP-040): a signed-in founder who has not onboarded may still apply to be a mentor.
+            new Exemption("POST", "/api/v1/mentors/apply"),
             // Signing up, logging in, refreshing tokens, verification, password reset, the OAuth code exchange.
             new Exemption(null, "/api/v1/auth/**"),
             // Public URLs: a valid token on a health check or the API docs must not break them.

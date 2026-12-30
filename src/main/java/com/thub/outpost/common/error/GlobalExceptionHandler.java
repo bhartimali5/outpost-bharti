@@ -44,7 +44,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex instanceof ValidationException validation && !validation.getErrors().isEmpty()) {
             problem.setProperty("errors", validation.getErrors());
         }
-        return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.getStatus(), request);
+        HttpHeaders headers = new HttpHeaders();
+        if (ex instanceof TooManyRequestsException tooMany) {
+            headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(tooMany.getRetryAfterSeconds()));
+        }
+        return handleExceptionInternal(ex, problem, headers, ex.getStatus(), request);
     }
 
     /** @Valid failed on a request body: 400 with one entry per invalid field. */

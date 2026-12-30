@@ -78,6 +78,8 @@ public class SecurityConfig {
                         // The dropdown lists the onboarding form and the grant filters need. Read-only and not
                         // personal, so public. GET only: any other method on these URLs still needs a token.
                         .requestMatchers(HttpMethod.GET, "/api/v1/lookups/**").permitAll()
+                        // Anyone may apply to become a mentor (OP-040). POST only: the mentor listing stays private.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/mentors/apply").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // Wall 1 of 2 (OP-027): every admin URL needs role ADMIN, including controllers added later.

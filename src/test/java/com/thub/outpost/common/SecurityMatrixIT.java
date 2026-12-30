@@ -98,6 +98,7 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
                 Arguments.of("GET", "/api/v1/lookups/stages", 200),
                 Arguments.of("GET", "/api/v1/lookups/sectors", 200),
                 Arguments.of("GET", "/oauth2/authorization/google", 302),
+                Arguments.of("POST", "/api/v1/mentors/apply", 400),
                 Arguments.of("POST", "/api/v1/auth/signup", 400),
                 Arguments.of("POST", "/api/v1/auth/login", 400),
                 Arguments.of("POST", "/api/v1/auth/verify", 400),

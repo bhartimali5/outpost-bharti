@@ -62,6 +62,10 @@ outpost:
       refresh-token-ttl: 30d
   email:
     from: "Outpost <no-reply@outpost.local>"
+  mentor-application:
+    rate-limit:
+      max: 5                     # applications per client address ...
+      window: 1h                 # ... per this long
   email-verification:
     token-ttl: 24h               # how long a verification link works
     resend-interval: 1m          # at most one verification email per minute per address
