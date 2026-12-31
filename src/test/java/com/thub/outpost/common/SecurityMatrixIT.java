@@ -67,7 +67,7 @@ class SecurityMatrixIT extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        cleaner.clean("founder", "grant", "corporate_challenge", "mentor");
+        cleaner.clean("founder", "grant", "corporate_challenge", "mentor", "expertise_tag");
         grantId = grants.save(aGrant().published().build()).getId().toString();
         mentorId = mentors.save(aMentor().published().build()).getId().toString();
         challengeId = challenges.save(aChallenge(sectors.findByActiveTrueOrderBySortOrderAscNameAsc().get(0))
