@@ -82,6 +82,9 @@ public class Mentor extends Auditable {
     @Column(nullable = false)
     private boolean published = false;
 
+    @Column(name = "deleted_at")
+    private java.time.Instant deletedAt;
+
     // Set, not List: Hibernate removes from a Set with one DELETE; a List without an order column would delete and
     // re-insert every row of the join table.
     @ManyToMany
@@ -208,6 +211,20 @@ public class Mentor extends Auditable {
 
     public void setPublished(boolean published) {
         this.published = published;
+    }
+
+    public java.time.Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    /** Soft-delete: the row is kept for audit but the mentor disappears from founders and can still be edited. */
+    public void softDelete(java.time.Instant now) {
+        this.published = false;
+        this.deletedAt = now;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     /** Read-only view: change the tags with addExpertise and removeExpertise. */

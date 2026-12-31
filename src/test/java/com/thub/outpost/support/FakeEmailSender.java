@@ -82,5 +82,19 @@ public class FakeEmailSender implements EmailSender {
         public boolean bodyContains(String text) {
             return message.body().toLowerCase(Locale.ROOT).contains(text.toLowerCase(Locale.ROOT));
         }
+
+        public String subject() {
+            return message.subject();
+        }
+
+        public String body() {
+            return message.body();
+        }
+    }
+
+    /** All messages sent so far, after background sends have finished. */
+    public List<SentEmail> allMessages() {
+        awaitBackgroundSends();
+        return List.copyOf(sent);
     }
 }

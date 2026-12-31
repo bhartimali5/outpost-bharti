@@ -83,6 +83,12 @@ public class MentorApplication {
         return reason;
     }
 
+    public void decide(UUID byFounderId, Instant at, String rejectionReason) {
+        this.decidedBy = byFounderId;
+        this.decidedAt = at;
+        this.reason = rejectionReason;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
